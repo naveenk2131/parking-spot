@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
 
 export default function OwnerOccupancyPage() {
+  const latest=React.useRef(0);
+  const [error,setError]=useState('');
   const [lots, setLots] = useState([]);
   const [selectedLot, setSelectedLot] = useState('');
   const [occupancy, setOccupancy] = useState(null);
@@ -14,7 +16,12 @@ export default function OwnerOccupancyPage() {
 
   useEffect(() => {
     if (selectedLot) {
-      fetchOccupancyData(selectedLot);
+      setOccupancy(null);setPricingInfo(null);
+      const refresh=()=>fetchOccupancyData(selectedLot);
+      refresh();
+      const timer=setInterval(refresh,30000);
+      window.addEventListener('ps-inventory',refresh);
+      return ()=>{window.removeEventListener('ps-inventory',refresh);clearInterval(timer)};
     }
   }, [selectedLot]);
 
@@ -26,33 +33,24 @@ export default function OwnerOccupancyPage() {
         setSelectedLot(res.data.data.parkingLots[0]._id);
       }
     } catch (error) {
-      console.error('Failed to fetch lots');
+      setError('Could not load facilities.');
     } finally {
       setLoading(false);
     }
   };
 
   const fetchOccupancyData = async (lotId) => {
+    const request=++latest.current;
     try {
       const [occRes, priceRes] = await Promise.all([
         api.get(`/analytics/${lotId}/occupancy`),
         api.get(`/analytics/${lotId}/pricing-recommendation`)
       ]);
-      setOccupancy(occRes.data.data.occupancy);
+      if(request!==latest.current)return;
+      setError('');setOccupancy(occRes.data.data.occupancy);
       setPricingInfo(priceRes.data.data.pricing);
     } catch (error) {
-      console.error('Failed to fetch analytics');
-    }
-  };
-
-  const handleSimulate = async (action) => {
-    if (!selectedLot) return;
-    try {
-      const res = await api.post(`/analytics/${selectedLot}/simulate`, { action, count: 1 });
-      alert(res.data.message);
-      fetchOccupancyData(selectedLot);
-    } catch (error) {
-      alert(error.response?.data?.message || 'Simulation failed');
+      if(request===latest.current)setError('Could not refresh occupancy.');
     }
   };
 
@@ -68,11 +66,11 @@ export default function OwnerOccupancyPage() {
         </select>
       </div>
 
-      {occupancy && pricingInfo ? (
+      {error?<p role="alert">{error} <button className="btn btn-link" onClick={()=>selectedLot?fetchOccupancyData(selectedLot):fetchLots()}>Retry</button></p>:occupancy && pricingInfo ? (
         <div className="row g-4">
           
           {/* Live Occupancy Dashboard */}
-          <div className="col-lg-8">
+          <div className="col-12">
             <div className="ps-card h-100">
               <div className="ps-card-header bg-dark text-white">
                 <h5 className="mb-0">Live Slot Status</h5>
@@ -101,26 +99,6 @@ export default function OwnerOccupancyPage() {
                 </div>
                 <div className="text-center text-muted small">
                   Current Occupancy: <strong>{occupancy.occupancyPercent}%</strong>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Simulator */}
-          <div className="col-lg-4">
-            <div className="ps-card h-100 border-warning">
-              <div className="ps-card-header bg-warning text-dark">
-                <h5 className="mb-0"><i className="bi bi-joystick me-2"></i>Demo Simulator</h5>
-              </div>
-              <div className="ps-card-body d-flex flex-column justify-content-center">
-                <p className="small text-muted mb-4">Simulate physical hardware triggers (e.g. boom barrier or camera sensors) for presentation purposes.</p>
-                <div className="d-grid gap-3">
-                  <button className="btn btn-danger btn-lg" onClick={() => handleSimulate('enter')}>
-                    <i className="bi bi-car-front-fill me-2"></i> Vehicle Entered
-                  </button>
-                  <button className="btn btn-success btn-lg" onClick={() => handleSimulate('exit')}>
-                    <i className="bi bi-car-front me-2"></i> Vehicle Exited
-                  </button>
                 </div>
               </div>
             </div>
@@ -157,7 +135,7 @@ export default function OwnerOccupancyPage() {
 
         </div>
       ) : (
-        <div className="alert alert-secondary">Please select a lot to view occupancy.</div>
+        <div className="alert alert-secondary">{selectedLot?'Refreshing bay status…':'Create a parking lot to see occupancy.'}</div>
       )}
     </div>
   );

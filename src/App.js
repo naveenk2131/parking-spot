@@ -1,3 +1,5 @@
+import ConfirmAccount from './pages/ConfirmAccount';
+import PasswordRecovery from './pages/PasswordRecovery';
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 
@@ -85,6 +87,9 @@ function AppRoutes() {
     <Routes>
       {/* Public */}
       <Route path="/" element={<LandingPage />} />
+      <Route path="/confirm-email" element={<AuthRoute><ConfirmAccount /></AuthRoute>} />
+      <Route path="/forgot-password" element={<PasswordRecovery/>}/>
+      <Route path="/reset-password" element={<PasswordRecovery reset/>}/>
       <Route path="/login" element={<AuthRoute><LoginPage /></AuthRoute>} />
       <Route path="/register" element={<AuthRoute><RegisterPage /></AuthRoute>} />
       <Route path="/unauthorized" element={<UnauthorizedPage />} />
@@ -123,6 +128,7 @@ function AppRoutes() {
         <Route path="premium-services" element={<OwnerPremiumServicesPage />} />
         <Route path="occupancy" element={<OwnerOccupancyPage />} />
         <Route path="revenue" element={<OwnerRevenuePage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>
 
@@ -139,6 +145,7 @@ function AppRoutes() {
         <Route path="payments" element={<AdminPaymentsPage />} />
         <Route path="revenue" element={<AdminRevenuePage />} />
         <Route path="settings" element={<AdminSettingsPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>
 

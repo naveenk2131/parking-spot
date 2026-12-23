@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 
 export default function MyBookingsPage() {
   const [reservations, setReservations] = useState([]);
+  const [waitError,setWaitError]=useState(false);
   const [waitlist, setWaitlist] = useState([]);
   const [loading, setLoading] = useState(true);
   
@@ -27,26 +28,29 @@ export default function MyBookingsPage() {
   
   const navigate = useNavigate();
 
+  const [page,setPage]=useState(1),[pages,setPages]=useState(1),[error,setError]=useState('');
   useEffect(() => {
-    fetchBookings();
-    fetchWaitlist();
-  }, []);
+    const refresh=()=>{fetchBookings();fetchWaitlist()};
+    refresh();const timer=setInterval(refresh,30000);
+    window.addEventListener('ps-inventory',refresh);
+    return ()=>{clearInterval(timer);window.removeEventListener('ps-inventory',refresh)};
+  }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchWaitlist = async () => {
     try {
       const res = await api.get('/waitlist/my-waitlist');
-      setWaitlist(res.data.data.waitlist);
+      setWaitlist(res.data.data.waitlist);setWaitError(false);
     } catch (error) {
-      console.log('Failed to fetch waitlist');
+      setWaitError(true);
     }
   };
 
   const fetchBookings = async () => {
     try {
-      const res = await api.get('/bookings/my-bookings');
+      const res = await api.get('/bookings/my-bookings',{params:{page}});setError('');setPages(res.data.data.pagination.pages);
       setReservations(res.data.data.reservations);
     } catch (error) {
-      console.error('Failed to fetch bookings', error);
+      setError('Bookings unavailable. Please refresh.');
     } finally {
       setLoading(false);
     }
@@ -84,7 +88,7 @@ export default function MyBookingsPage() {
 
     const currentEndDT = new Date(extendData.endTime);
     const newEndDT = new Date(currentEndDT.getTime() + extendHours * 60 * 60 * 1000);
-    const pricePerHour = extendData.parkingLot?.pricing?.baseRate || 10;
+    const pricePerHour = extendData.hourlyRate;
     const additionalAmount = extendHours * pricePerHour;
 
     try {
@@ -114,13 +118,13 @@ export default function MyBookingsPage() {
     if (!reviewData) return;
     setSubmittingReview(true);
     try {
-      await axios.post('http://localhost:5000/api/reviews', {
+      await api.post('/reviews', {
         parkingLotId: reviewData.parkingLot._id,
         reservationId: reviewData._id,
         rating,
         comment
-      }, { withCredentials: true });
-      alert('Review submitted successfully!');
+      });
+      await fetchBookings();
       setShowReviewModal(false);
       setReviewData(null);
     } catch (error) {
@@ -136,7 +140,9 @@ export default function MyBookingsPage() {
     <div className="container mt-4 mb-5">
       <h2 className="fw-bold mb-4">My Bookings</h2>
 
-      {/* Tabs */}
+      {waitError&&<p role="alert">Waitlist unavailable. <button className="btn btn-link" onClick={fetchWaitlist}>Retry</button></p>}
+      {error&&<p role="alert">{error}</p>}
+      {pages>1&&<div className="mb-2">All visits · page {page} of {pages} <button className="btn btn-light" disabled={page===1} onClick={()=>setPage(x=>x-1)}>Previous</button><button className="btn btn-light" disabled={page>=pages} onClick={()=>setPage(x=>x+1)}>Next</button></div>}
       <ul className="nav nav-tabs mb-4">
         <li className="nav-item">
           <a className="nav-link active" href="#upcoming" data-bs-toggle="tab">Upcoming & Active</a>
@@ -190,23 +196,23 @@ export default function MyBookingsPage() {
                         </div>
                       </div>
                     </div>
-                    <div className="ps-card-footer d-flex gap-2">
+                    <div className="ps-card-footer d-flex flex-wrap gap-2">
                       {res.status === 'pending' && (
                         <button className="btn btn-primary flex-grow-1" onClick={() => navigate(`/commuter/checkout/${res._id}`)}>
-                          Pay Now
+                          Finish checkout
                         </button>
                       )}
-                      {res.status === 'confirmed' && (
+                      {['confirmed','active'].includes(res.status) && (
                         <button className="btn btn-primary flex-grow-1" onClick={() => navigate(`/commuter/booking-success/${res._id}`)}>
-                          View Pass
+                          {res.status==='active'?'View visit & find my car':'View Pass'}
                         </button>
                       )}
-                      {res.status === 'active' && (
+                      {['active','confirmed'].includes(res.status) && Date.parse(res.endTime)>Date.now() && (
                         <button className="btn btn-outline-primary flex-grow-1" onClick={() => openExtendModal(res)}>
                           Extend
                         </button>
                       )}
-                      {['pending', 'confirmed'].includes(res.status) && (
+                      {['pending', 'confirmed'].includes(res.status) && Date.parse(res.startTime)>Date.now() && (
                         <button className="btn btn-outline-danger flex-grow-1" onClick={() => openCancelModal(res)}>
                           Cancel
                         </button>
@@ -237,11 +243,11 @@ export default function MyBookingsPage() {
                     <div className="ps-card-body">
                       <p className="mb-1"><small><strong>Date:</strong> {new Date(res.startTime).toLocaleDateString()}</small></p>
                       <p className="mb-1"><small><strong>Slot:</strong> {res.parkingSlot?.slotNumber}</small></p>
-                      <p className="mb-0"><small><strong>Total:</strong> ${res.totalAmount?.toFixed(2)}</small></p>
-                      {res.overstayFee > 0 && <p className="mb-0 text-danger"><small><strong>Overstay Fee:</strong> ${res.overstayFee?.toFixed(2)}</small></p>}
-                      {res.gracePeriodPenalty > 0 && <p className="mb-0 text-danger"><small><strong>No-Show Penalty:</strong> ${res.gracePeriodPenalty?.toFixed(2)}</small></p>}
+                      <p className="mb-0"><small><strong>{res.paymentStatus?.replaceAll('_',' ')} · Total:</strong> ₹{res.totalAmount?.toFixed(2)}</small></p>
+                      {res.overstayFee > 0 && <p className="mb-0 text-danger"><small><strong>Overstay Fee:</strong> ₹{res.overstayFee?.toFixed(2)}</small></p>}
+                      {res.gracePeriodPenalty > 0 && <p className="mb-0 text-danger"><small><strong>No-Show Penalty:</strong> ₹{res.gracePeriodPenalty?.toFixed(2)}</small></p>}
                       
-                      {res.status === 'completed' && (
+                      {res.status === 'completed' && !res.reviewed && (
                         <button className="btn btn-sm btn-outline-primary mt-3" onClick={() => openReviewModal(res)}>
                           <i className="bi bi-star-fill me-1"></i> Leave Review
                         </button>
@@ -271,6 +277,7 @@ export default function MyBookingsPage() {
                       <p className="mb-1"><small><strong>Requested Date:</strong> {new Date(w.requestedDate).toLocaleDateString()}</small></p>
                       <p className="mb-1"><small><strong>Time:</strong> {w.requestedStartTime}</small></p>
                       <p className="mb-0"><small><strong>Duration:</strong> {w.requestedDuration} Hours</small></p>
+                      <button className="btn btn-outline-primary mt-2" onClick={()=>navigate("/commuter/parking/"+w.parkingLot._id)}>Check availability</button>
                     </div>
                   </div>
                 </div>
@@ -312,18 +319,18 @@ export default function MyBookingsPage() {
                 <div className="d-flex justify-content-between align-items-center bg-light p-3 rounded mb-4">
                   <span className="text-muted fw-bold">Extension Fee</span>
                   <span className="fs-4 fw-bold text-main">
-                    ${(extendHours * (extendData.parkingLot?.pricing?.baseRate || 10)).toFixed(2)}
+                    ₹{(extendHours * (extendData.hourlyRate)).toFixed(2)}
                   </span>
                 </div>
                 
                 <div className="alert alert-warning small mb-0 border-0 bg-opacity-25">
-                  <i className="bi bi-info-circle me-1"></i> Checking availability... If the next time block is already reserved by another commuter, extension will be denied to prevent double-booking.
+                  <i className="bi bi-info-circle me-1"></i> If the next time block is already reserved by another commuter, extension will be denied to prevent double-booking.
                 </div>
               </div>
               <div className="modal-footer border-top-0 pt-0">
                 <button type="button" className="btn btn-ghost w-100 mb-2" onClick={() => setShowExtendModal(false)}>Cancel</button>
                 <button type="button" className="btn btn-primary w-100" onClick={confirmExtend} disabled={extending}>
-                  {extending ? 'Processing...' : 'Confirm & Pay Extension'}
+                  {extending ? 'Processing...' : 'Extend · pay balance at garage'}
                 </button>
               </div>
             </div>
@@ -348,17 +355,14 @@ export default function MyBookingsPage() {
                     <i className="bi bi-shield-exclamation me-2"></i> Cancellation Policy
                   </div>
                   <div className="ps-card-body py-3">
-                    <ul className="mb-0 small text-muted ps-3">
-                      <li className="mb-1">Cancel <strong>> 1 hour</strong> before check-in: <strong className="text-success">100% Refund</strong></li>
-                      <li>Cancel <strong>{'< 1 hour'}</strong> before check-in: <strong className="text-warning">50% Refund</strong></li>
-                    </ul>
+                    <ul className="mb-0 small text-muted ps-3"><li>Cancel before arrival without a fee. Online payments are sent to staff for a full refund. No money is collected for an unpaid booking.</li></ul>
                   </div>
                 </div>
 
                 <div className="d-flex justify-content-between align-items-center bg-light p-3 rounded">
-                  <span className="text-muted fw-bold">Amount Paid</span>
+                  <span className="text-muted fw-bold">Booking value</span>
                   <span className="fs-5 fw-bold text-main">
-                    ${cancelData.totalAmount?.toFixed(2)}
+                    ₹{cancelData.totalAmount?.toFixed(2)}
                   </span>
                 </div>
               </div>

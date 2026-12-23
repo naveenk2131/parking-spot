@@ -1,5 +1,5 @@
 import React from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { AppNavbar } from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 
@@ -36,7 +36,7 @@ const AdminLayout = () => {
       <AppNavbar />
       <div className="ps-dashboard-layout">
         <Sidebar navItems={adminNav} />
-        <main className="ps-main-content">
+        <main className="ps-main-content studio-admin" key={useLocation().pathname}>
           <Outlet />
         </main>
       </div>

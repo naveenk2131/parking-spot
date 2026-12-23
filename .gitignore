@@ -22,3 +22,25 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 node_modules/
+
+# Private configuration (examples are safe to commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+*.env
+.supabase/
+supabase/.temp/
+.wrangler/
+*.dump
+*.backup
+
+.demo-local/
+demo-build/
+
+.demo-local/
+
+.vercel/
+/node_modules

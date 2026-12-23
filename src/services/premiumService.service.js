@@ -30,8 +30,8 @@ const premiumService = {
   getOwnerBookings: () => api.get('/premium-services/owner/bookings'),
 
   // Owner: update booking status
-  updateBookingStatus: (id, status) =>
-    api.patch(`/premium-services/owner/bookings/${id}/status`, { status }),
+  updateBookingStatus: (id, status, amount) =>
+    api.patch(`/premium-services/owner/bookings/${id}/status`, { status,amount,received:status==="completed" }),
 
   // Owner: create service
   createService: (lotId, data) => api.post(`/premium-services/lot/${lotId}`, data),

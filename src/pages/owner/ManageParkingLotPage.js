@@ -28,9 +28,7 @@ export default function ManageParkingLotPage() {
       setLot(lotRes.data.data.parkingLot);
       const floorList = floorsRes.data.data.floors || [];
       setFloors(floorList);
-      if (floorList.length > 0 && !selectedFloor) {
-        setSelectedFloor(floorList[0]);
-      }
+      setSelectedFloor(prev=>floorList.find(f=>f._id===prev?._id)||floorList[0]||null);
     } catch (err) {
       console.error("Error fetching lot data", err);
     } finally {
@@ -82,7 +80,7 @@ export default function ManageParkingLotPage() {
       await api.post("/parking/slots", { ...slotData, floor: selectedFloor._id });
       setShowSlotModal(false);
       setSlotData({ slotNumber: "", type: "standard", status: "available" });
-      await fetchSlots(selectedFloor._id);
+      await fetchLotData();
     } catch (err) {
       setSlotError(err.response?.data?.message || "Failed to create slot.");
     } finally {
@@ -93,9 +91,9 @@ export default function ManageParkingLotPage() {
   const updateSlotStatus = async (slotId, newStatus) => {
     try {
       await api.patch(`/parking/slots/${slotId}`, { status: newStatus });
-      fetchSlots(selectedFloor._id);
+      await fetchLotData();
     } catch (err) {
-      alert("Failed to update slot status");
+      alert(err.response?.data?.message||"Failed to update slot status");
     }
   };
 

@@ -16,7 +16,7 @@ export default function OwnerRevenuePage() {
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchData = async () => {
     try {
@@ -29,7 +29,7 @@ export default function OwnerRevenuePage() {
       setInsights(insRes.data.data.insights);
       setTopSlots(insRes.data.data.topSlots);
       setLots(lotsRes.data.data.parkingLots);
-      if (lotsRes.data.data.parkingLots.length > 0) {
+      if (!simLot && lotsRes.data.data.parkingLots.length > 0) {
         setSimLot(lotsRes.data.data.parkingLots[0]._id);
         setScenarioPrice(lotsRes.data.data.parkingLots[0].pricing?.baseRate || 20);
       }
@@ -56,34 +56,11 @@ export default function OwnerRevenuePage() {
     }
   };
 
-  const processNoShows = async () => {
-    // Assuming owner has at least one lot, we'll just process the first one for demo purposes
-    // In a real app, you would select the lot first.
-    try {
-      const lotsRes = await api.get('/parking/my-lots');
-      if (lotsRes.data.data.parkingLots.length > 0) {
-        const lotId = lotsRes.data.data.parkingLots[0]._id;
-        const res = await api.post(`/analytics/${lotId}/no-shows`);
-        alert(res.data.message);
-        fetchData();
-      }
-    } catch (error) {
-      alert('Failed to process no-shows');
-    }
-  };
-
-  const processOverstays = async () => {
-    try {
-      const lotsRes = await api.get('/parking/my-lots');
-      if (lotsRes.data.data.parkingLots.length > 0) {
-        const lotId = lotsRes.data.data.parkingLots[0]._id;
-        const res = await api.post(`/analytics/${lotId}/overstays`);
-        alert(res.data.message);
-        fetchData();
-      }
-    } catch (error) {
-      alert('Failed to process overstays');
-    }
+  const processVisits=async task=>{
+    if(!simLot)return;
+    if(task==='no-shows'&&!window.confirm('Mark missed reservations at '+lots.find(l=>l._id===simLot)?.name+' after the grace period?'))return;
+    try{const res=await api.post('/analytics/'+simLot+'/'+task);alert(res.data.message);await fetchData()}
+    catch(e){alert(e.response?.data?.message||'Visit check failed')}
   };
 
   if (loading) return <div className="container mt-4">Loading dashboard...</div>;
@@ -93,9 +70,9 @@ export default function OwnerRevenuePage() {
     <div className="container mt-4 mb-5">
       <div className="d-flex justify-content-between align-items-center mb-4">
         <h2 className="fw-bold">Revenue & Analytics</h2>
-        <div className="d-flex gap-2">
-          <button className="btn btn-outline-warning btn-sm" onClick={processNoShows}>Run No-Show Check</button>
-          <button className="btn btn-outline-danger btn-sm" onClick={processOverstays}>Run Overstay Check</button>
+        <div className="d-flex gap-2 flex-wrap"><select aria-label="Facility for attendance checks" className="form-select" value={simLot} onChange={e=>{setSimLot(e.target.value);setSimResult(null);setSimResult(null);setScenarioPrice(lots.find(l=>l._id===e.target.value)?.pricing.basePrice)}}>{lots.map(l=><option key={l._id} value={l._id}>{l.name}</option>)}</select>
+          <button className="btn btn-outline-warning btn-sm" disabled={!simLot} onClick={()=>processVisits('no-shows')}>Run No-Show Check</button>
+          <button className="btn btn-outline-danger btn-sm" disabled={!simLot} onClick={()=>processVisits('overstays')}>Run Overstay Check</button>
         </div>
       </div>
 
@@ -186,12 +163,12 @@ export default function OwnerRevenuePage() {
         </div>
       </div>
 
-      {/* Revenue Simulator */}
+      {/* Revenue scenario */}
       <div className="row mt-4 mb-5">
         <div className="col-12">
-          <div className="ps-card border-0 shadow-sm" style={{ background: 'linear-gradient(to right, var(--ps-primary), var(--ps-primary-light))', color: 'white' }}>
+          <div className="ps-card border-0 shadow-sm" style={{ background: 'linear-gradient(to right, var(--ps-primary), #175650)', color: 'white' }}>
             <div className="ps-card-header bg-transparent border-bottom border-light border-opacity-25 py-3">
-              <h5 className="mb-0 fw-bold"><i className="bi bi-calculator me-2"></i>Revenue Simulator</h5>
+              <h5 className="mb-0 fw-bold"><i className="bi bi-calculator me-2"></i>Revenue scenario</h5>
             </div>
             <div className="ps-card-body">
               <p className="opacity-75 mb-4">Test potential pricing scenarios based on your historical booking data.</p>
@@ -200,7 +177,7 @@ export default function OwnerRevenuePage() {
                 <div className="col-md-3">
                   <label className="form-label text-white opacity-75">Parking Lot</label>
                   <select className="form-select bg-dark text-white border-secondary" value={simLot} onChange={e => {
-                    setSimLot(e.target.value);
+                    setSimLot(e.target.value);setSimResult(null);
                     const l = lots.find(x => x._id === e.target.value);
                     if (l) setScenarioPrice(l.pricing?.baseRate || 20);
                   }}>
@@ -208,7 +185,7 @@ export default function OwnerRevenuePage() {
                   </select>
                 </div>
                 <div className="col-md-3">
-                  <label className="form-label text-white opacity-75">Scenario Price ($/hr)</label>
+                  <label className="form-label text-white opacity-75">Scenario Price (₹/hr)</label>
                   <input type="number" className="form-control bg-dark text-white border-secondary" value={scenarioPrice} onChange={e => setScenarioPrice(e.target.value)} />
                 </div>
                 <div className="col-md-3 mt-auto">
@@ -232,7 +209,7 @@ export default function OwnerRevenuePage() {
                     <div className="col-md-4">
                       <span className="text-uppercase small opacity-75 d-block mb-1">Impact</span>
                       <h3 className={`fw-bold mb-0 ${simResult.difference > 0 ? 'text-success' : 'text-danger'}`}>
-                        {simResult.difference > 0 ? '+' : ''}${simResult.difference?.toFixed(2)}
+                        {simResult.difference > 0 ? '+' : ''}₹{simResult.difference?.toFixed(2)}
                       </h3>
                     </div>
                   </div>

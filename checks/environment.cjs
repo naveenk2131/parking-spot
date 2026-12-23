@@ -1,0 +1,10 @@
+const mode=process.argv[2];
+if(!['production','development'].includes(mode)) throw Error('Specify development or production');
+process.env.NODE_ENV=mode;
+require('react-scripts/config/env');
+const {REACT_APP_SUPABASE_URL:url,REACT_APP_SUPABASE_PUBLISHABLE_KEY:key,CF_PAGES_BRANCH:branch}=process.env;
+if(!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url||'')||!/^sb_publishable_[\w-]{20,}$/.test(key||'')) throw Error('Set hosted Supabase URL and publishable key. See LAUNCH.md.');
+const extra=Object.keys(process.env).filter(k=>/^react_app_/i.test(k)&&!['REACT_APP_SUPABASE_URL','REACT_APP_SUPABASE_PUBLISHABLE_KEY'].includes(k));
+if(extra.length)throw Error('Unexpected frontend variables. Only the public Supabase pair is allowed.');
+if((mode==='development'||(branch&&branch!=='main')||process.env.VERCEL_ENV==="preview")&&url==='https://mulajtrwbbjvbetblcbk.supabase.co')throw Error('Use a separate staging project for development and previews.');
+console.log('Environment checked for',mode,new URL(url).hostname);

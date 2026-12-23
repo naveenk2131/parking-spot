@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
 /* =========================================
    PARKINGSPOT â€” STITCH DESIGN SYSTEM
@@ -430,3 +429,26 @@ p { color: var(--ps-on-surface-variant); font-family: var(--font-body); }
   .btn-lg { font-size: 1rem; padding: 0.625rem 1.25rem; }
 }
 
+
+/* ParkingSpot v2 — mobility marketplace and operations desk */
+:root{--ps-market-bg:#f4f5f1;--ps-market-ink:#172b27;--ps-market-green:#116451;--ps-market-border:#dadeD5}
+.marketplace{padding:24px;max-width:1800px;margin:0 auto;color:var(--ps-market-ink)}
+.market-header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px}
+.market-header h1{font-size:clamp(1.65rem,3vw,2.4rem);font-weight:750;letter-spacing:-.045em;margin:5px 0}
+.market-header p{margin:0;color:#53665c}.market-kicker{font-size:11px;font-weight:700;letter-spacing:.11em;color:#116451!important}
+.market-fresh{font-size:12px;color:#53665c;white-space:nowrap}
+.market-search{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;padding:16px;background:white;border:1px solid var(--ps-market-border);border-radius:12px;margin-bottom:20px}
+.market-search label{flex:1 1 106px;min-width:0}.market-search .market-search-field{flex:3 1 220px}
+.market-search label span{display:block;margin-bottom:6px;font-size:12px;font-weight:600}
+.market-results{display:grid;grid-template-columns:minmax(290px,410px) minmax(0,1fr);gap:20px;align-items:start}
+.market-list{display:flex;flex-direction:column;gap:14px;min-width:0}
+.market-list-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}.market-list-head h2{font-size:16px;margin:0}.market-list-head span{font-size:11px;color:#57655c}
+.market-card{border:1px solid var(--ps-market-border);border-radius:12px;background:white;overflow:hidden;box-shadow:0 2px 6px #19272108}
+.parking-photo{height:155px;background:#d6ded8;overflow:hidden}.parking-photo img{width:100%;height:100%;object-fit:cover;display:block}.parking-photo-empty{height:100%;display:grid;place-content:center;text-align:center;gap:8px;color:#4f6659;background:repeating-linear-gradient(90deg,#e0e6e1,#e0e6e1 42px,#cdd8d0 43px,#cdd8d0 45px)}.parking-photo-empty i{font-size:32px}.parking-photo-empty span{font-size:12px;background:#e0e6e1;padding:4px 8px}
+.market-card-body{padding:16px}.market-card h3{font-size:16px;font-weight:700;margin:0 0 6px}.market-address{font-size:12px;color:#53665c;margin:0 0 12px}.market-price{font-size:23px;font-weight:750;color:#116451;white-space:nowrap}.market-price small{font-size:11px;font-weight:500;color:#53665c;margin-left:3px}
+.availability-pill{font-size:11px;font-weight:700;padding:5px 9px;border-radius:5px}.is-open{background:#e3f1e7;color:#17603b}.is-full{background:#f5e9de;color:#89521e}.market-demo{font-size:11px;color:#5c655f}
+.market-amenities{display:flex;flex-wrap:wrap;gap:6px}.market-amenities span{text-transform:capitalize;font-size:11px;color:#506257;background:#f1f3ef;padding:4px 7px;border-radius:4px}
+.market-map{height:min(720px,72vh);min-height:440px;position:sticky;top:86px;overflow:hidden;border:1px solid var(--ps-market-border);border-radius:12px;z-index:1;background:#e1e7de}
+.ps-price-marker span{display:block;text-align:center;background:#116451;color:white;border:2px solid white;border-radius:16px;padding:4px 6px;font-size:12px;font-weight:700;box-shadow:0 2px 5px #0003}.ps-price-marker .full{background:#7d6654}
+.notification-count{position:absolute;right:0;top:-2px;border-radius:5px;padding:1px 4px;font-size:10px;font-weight:700;background:#b42f31;color:white}.notification-row{display:flex;gap:14px;padding:18px;border-bottom:1px solid #e5e8e4}.notification-row.unread{background:#eff7f1}.notification-row>i{font-size:21px;color:#116451}.notification-row h6{font-weight:700;margin-bottom:4px}.notification-row p{margin-bottom:4px}.notification-row small{color:#53665c}
+@media(max-width:900px){.marketplace{padding:16px}.market-results{grid-template-columns:1fr}.market-map{grid-row:1;position:relative;top:0;height:320px;min-height:250px}.market-header{align-items:flex-start;flex-direction:column}.market-search label{flex-basis:130px}}

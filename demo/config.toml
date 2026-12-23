@@ -1,0 +1,13 @@
+project_id = "parking-demo"
+[api]
+port = 54321
+[auth]
+site_url = "http://127.0.0.1:3000"
+enable_signup = true
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+[functions.parking]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/parking/index.js"

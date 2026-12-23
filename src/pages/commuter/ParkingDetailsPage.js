@@ -1,6 +1,8 @@
+import {ServicePhoto} from '../../components/Editorial';
+import {ParkingPhoto} from '../../components/ParkingPhoto';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import api from '../../services/api';
 import vehicleService from '../../services/vehicle.service';
 import premiumServiceApi from '../../services/premiumService.service';
 
@@ -22,8 +24,8 @@ export default function ParkingDetailsPage() {
   // Booking State
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [bookingParams, setBookingParams] = useState({
-    date: new Date().toISOString().split('T')[0],
-    startTime: '10:00',
+    date: new Date(Date.now()+30*60000+330*60000).toISOString().slice(0,10),
+    startTime: new Date(Date.now()+30*60000+330*60000).toISOString().slice(11,16),
     duration: 2 // hours
   });
   const [vehicles, setVehicles] = useState([]);
@@ -38,18 +40,22 @@ export default function ParkingDetailsPage() {
     fetchDetails();
     // Live Occupancy Polling
     const interval = setInterval(() => { fetchDetails(false); }, 15000);
-    fetchVehicles();
-    return () => clearInterval(interval);
-  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const refresh=()=>fetchDetails(false);
+    window.addEventListener('ps-inventory',refresh);
+    return () => {clearInterval(interval);window.removeEventListener('ps-inventory',refresh)};
+  }, [id,bookingParams.date,bookingParams.startTime,bookingParams.duration]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleBookService = async (e) => {
     e.preventDefault();
     if (!bookingService) return;
+    if(!selectedVehicle){setServiceBookingMsg('Add and select a vehicle first.');return;}
     setServiceBookingLoading(true);
     setServiceBookingMsg('');
     try {
-      const startDT = new Date(`${bookingParams.date}T${serviceBooking.startTime}:00`);
-      const durationMs = (bookingService.duration || 60) * 60000;
+      const startDT = new Date(`${bookingParams.date}T${serviceBooking.startTime}:00+05:30`);
+      const pkg=bookingService.carWashConfig?.packages?.find(p=>p.name===serviceBooking.packageName);
+      const durationMs = (pkg?.duration||bookingService.duration || 60) * 60000;
       const endDT = new Date(startDT.getTime() + durationMs);
       await premiumServiceApi.bookService({
         serviceId: bookingService._id,
@@ -58,36 +64,43 @@ export default function ParkingDetailsPage() {
         vehicleId: selectedVehicle || undefined,
         selectedPackage: serviceBooking.packageName ? { name: serviceBooking.packageName } : undefined,
       });
-      setServiceBookingMsg('✅ Service booked successfully!');
+      setServiceBookingMsg('Service reserved. Pay at the garage.');
       setBookingService(null);
     } catch (err) {
-      setServiceBookingMsg('❌ ' + (err.response?.data?.message || 'Failed to book service.'));
+      setServiceBookingMsg('' + (err.response?.data?.message || 'Failed to book service.'));
     } finally {
       setServiceBookingLoading(false);
     }
   };
 
+  const latest=React.useRef(0);
   const fetchDetails = useCallback(async (showLoading = true) => {
+    const seq=++latest.current;
     if (showLoading) setLoading(true);
     try {
-      const res = await axios.get(`http://localhost:5000/api/search/${id}`);
+      const start=new Date(`${bookingParams.date}T${bookingParams.startTime}:00+05:30`);
+      const end=new Date(+start+Number(bookingParams.duration)*3600000);
+      const params=Number.isFinite(+start)&&Number.isFinite(+end)?{startTime:start.toISOString(),endTime:end.toISOString()}:{};
+      const res = await api.get(`/search/${id}`,{params});
+      if(seq!==latest.current)return;
       setData(res.data.data);
+      setSelectedSlot(prev=>prev?res.data.data.floors?.flatMap(f=>f.slots||[]).find(s=>s._id===prev._id&&s.bookable)||null:null);
       if (res.data.data.floors?.length > 0 && showLoading) {
-        setSelectedFloorId(res.data.data.floors[0]._id);
+        setSelectedFloorId(prev=>res.data.data.floors.some(f=>f._id===prev)?prev:res.data.data.floors[0]._id);
       }
       if (res.data.data?.parkingLot?._id) {
         // Fetch premium services separately (avoid circular dependency)
         try {
           const svcRes = await premiumServiceApi.getLotServices(res.data.data.parkingLot._id);
-          setPremiumServices((svcRes.data?.data?.services || []).filter(s => s.status === 'ACTIVE'));
+          if(seq===latest.current)setPremiumServices((svcRes.data?.data?.services || []).filter(s => s.status === 'ACTIVE'));
         } catch (_) {}
       }
     } catch (error) {
-      console.error('Failed to load parking details', error);
+      if(seq===latest.current){setSelectedSlot(null);setData(null);}
     } finally {
-      if (showLoading) setLoading(false);
+      if(seq===latest.current)setLoading(false);
     }
-  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [id,bookingParams.date,bookingParams.startTime,bookingParams.duration]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchVehicles = useCallback(async () => {
     try {
@@ -96,7 +109,7 @@ export default function ParkingDetailsPage() {
       setVehicles(list);
       if (list.length > 0) {
         const def = list.find(v => v.isDefault);
-        setSelectedVehicle(def ? def._id : list[0]._id);
+        setSelectedVehicle(current=>list.some(v=>v._id===current)?current:(def||list[0])._id);
       }
     } catch (error) {
       console.error('Vehicle fetch failed', error);
@@ -104,13 +117,15 @@ export default function ParkingDetailsPage() {
   }, []);
 
 
+  useEffect(() => { fetchVehicles(); }, [fetchVehicles]);
+
   const handleBookNow = async () => {
     if (!selectedSlot || !selectedVehicle) {
       return alert('Please select a slot and vehicle.');
     }
     
     // Calculate start and end times
-    const startDT = new Date(`${bookingParams.date}T${bookingParams.startTime}:00`);
+    const startDT = new Date(`${bookingParams.date}T${bookingParams.startTime}:00+05:30`);
     const endDT = new Date(startDT.getTime() + bookingParams.duration * 60 * 60 * 1000);
     
     // Calculate price (simplified: base price 10/hr * duration)
@@ -127,9 +142,7 @@ export default function ParkingDetailsPage() {
         totalAmount
       };
 
-      const res = await axios.post('http://localhost:5000/api/bookings', payload, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
+      const res = await api.post('/bookings', payload);
 
       const reservationId = res.data.data.reservation._id;
       navigate(`/commuter/checkout/${reservationId}`);
@@ -144,14 +157,12 @@ export default function ParkingDetailsPage() {
     }
     setWaitlisting(true);
     try {
-      await axios.post('http://localhost:5000/api/waitlist/join', {
+      await api.post('/waitlist/join', {
         parkingLotId: data.parkingLot._id,
         requestedDate: bookingParams.date,
         requestedStartTime: bookingParams.startTime,
         requestedDuration: bookingParams.duration,
         vehicleId: selectedVehicle
-      }, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
       });
       alert('Successfully joined the waitlist!');
       navigate('/commuter/bookings'); // Waitlist is shown here
@@ -165,13 +176,16 @@ export default function ParkingDetailsPage() {
   if (loading) return <div className="p-5 text-center"><div className="spinner-border text-primary"></div></div>;
   if (!data || !data.parkingLot) return <div className="container mt-4">Parking lot not found.</div>;
 
-  const { parkingLot, floors } = data;
-  const activeFloor = floors.find(f => f._id === selectedFloorId);
-  const pricePerHour = parkingLot.pricing?.basePrice || 40;
+  const { parkingLot, floors=[] } = data;
+  const washPackage=bookingService?.carWashConfig?.packages?.find(p=>p.name===serviceBooking.packageName);
+  const minutes=washPackage?.duration||bookingService?.duration||60;
+  const price=(washPackage?.price??bookingService?.price??0)*(bookingService?.pricingType==='per_hour'?minutes/60:1);
+  const activeFloor = floors.find(f => f._id === selectedFloorId)||floors[0];
+  const pricePerHour = (parkingLot.pricing?.basePrice ?? 0)+(selectedSlot?.type==='ev'?(parkingLot.pricing?.evSurcharge??0):selectedSlot?.type==='premium'?(parkingLot.pricing?.premiumSurcharge??0):0);
 
   // Icon helper based on slot type
   const getSlotIcon = (type) => {
-    if (type === 'EV') return 'bi-lightning-charge-fill text-accent';
+    if (type === 'ev') return 'bi-lightning-charge-fill text-accent';
     if (type === 'accessible') return 'bi-person-wheelchair text-primary';
     if (type === 'premium') return 'bi-star-fill text-warning';
     return 'bi-car-front-fill';
@@ -179,12 +193,14 @@ export default function ParkingDetailsPage() {
 
   return (
     <div className="animate-fade-in pb-5">
+      <ParkingPhoto className="lot-cover" lot={parkingLot}/>
       <div className="ps-page-header px-4 pt-4 pb-2 mb-4 border-bottom bg-white d-flex justify-content-between align-items-center">
         <div>
           <Link to="/commuter/find-parking" className="text-decoration-none text-muted small fw-bold mb-2 d-inline-block">
             <i className="bi bi-arrow-left"></i> BACK TO SEARCH
           </Link>
           <h1 className="h2 mb-1 fw-bold">{parkingLot.name}</h1>
+          {data.reviews?.length>0&&<details><summary>Driver reviews ({data.reviews.length})</summary>{data.reviews.map(r=><p key={r._id}>{r.rating}/5 · {r.comment}</p>)}</details>}
           <p className="text-muted">
             <i className="bi bi-geo-alt-fill text-accent me-1"></i>
             {parkingLot.address.street}, {parkingLot.address.city}, {parkingLot.address.state}
@@ -235,12 +251,12 @@ export default function ParkingDetailsPage() {
                 </div>
                 
                 <div className="ps-card-body p-4 bg-light rounded-bottom">
-                  {/* 2D Map Container */}
+                  <label className="bay-view mb-3"><input type="checkbox"/> Perspective view</label>
                   <div className="ps-parking-map">
                     <div className="ps-parking-row">
                       {activeFloor?.slots?.length > 0 ? (
                         activeFloor.slots.map(slot => (
-                          <div 
+                          <button type="button" disabled={slot.status!=='available'} aria-label={slot.slotNumber+' '+slot.type+' '+slot.status} aria-pressed={selectedSlot?._id===slot._id}
                             key={slot._id} 
                             onClick={() => slot.status === 'available' && setSelectedSlot(slot)}
                             className={`ps-slot ${slot.status} ${selectedSlot?._id === slot._id ? 'border-primary border-3 shadow-lg' : ''}`}
@@ -254,7 +270,7 @@ export default function ParkingDetailsPage() {
                             {selectedSlot?._id === slot._id && (
                               <span className="badge bg-primary position-absolute" style={{ bottom: '-10px' }}>Selected</span>
                             )}
-                          </div>
+                          </button>
                         ))
                       ) : (
                         <div className="text-muted text-center w-100 py-5">
@@ -297,7 +313,7 @@ export default function ParkingDetailsPage() {
             <div className="col-12">
               <h4 className="fw-bold mb-3">Premium Services Available</h4>
               {serviceBookingMsg && (
-                <div className={`alert ${serviceBookingMsg.startsWith('✅') ? 'alert-success' : 'alert-danger'} py-2`}>
+                <div className={`alert ${serviceBookingMsg.startsWith('Service reserved') ? 'alert-success' : 'alert-danger'} py-2`}>
                   {serviceBookingMsg}
                 </div>
               )}
@@ -307,6 +323,7 @@ export default function ParkingDetailsPage() {
                   return (
                     <div key={svc._id} className="col-md-6 col-lg-3">
                       <div className="ps-card h-100" style={{ borderTop: `3px solid ${cfg.color}` }}>
+                      <ServicePhoto type={svc.serviceType}/>
                         <div className="ps-card-body">
                           <div className="d-flex align-items-center gap-2 mb-3">
                             <div style={{ width: 40, height: 40, borderRadius: 8, background: cfg.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: cfg.color }}>
@@ -318,15 +335,15 @@ export default function ParkingDetailsPage() {
                             </div>
                           </div>
                           {svc.description && <p className="text-muted small mb-2">{svc.description}</p>}
-                          <div className="fw-bold text-primary mb-1">₹{svc.price} <span className="text-muted fw-normal small">/{svc.pricingType.replace('per_', '')}</span></div>
+                          <div className="fw-bold text-primary mb-1">{svc.serviceType==='PREMIUM_SLOT'?'See selected bay rate':'₹'+svc.price} <span className="text-muted fw-normal small">/{svc.pricingType.replace('per_', '')}</span></div>
                           <div className="text-muted small mb-3">
                             {svc.operatingHours.is24Hours ? '24 hrs' : `${svc.operatingHours.open}–${svc.operatingHours.close}`}
                           </div>
                           <button
                             className="btn btn-outline-primary btn-sm w-100"
-                            onClick={() => { setBookingService(svc); setServiceBookingMsg(''); setServiceBooking({ startTime: bookingParams.startTime, endTime: '', packageName: '' }); }}
+                            onClick={() => { if(svc.serviceType==='PREMIUM_SLOT'){const f=floors.find(x=>x.slots?.some(s=>s.type==='premium'&&s.bookable));if(!f){setServiceBookingMsg('No premium bay is available for this period.');return;}setSelectedFloorId(f._id);setSelectedSlot(f.slots.find(s=>s.type==='premium'&&s.bookable));document.querySelector('.ps-parking-map')?.scrollIntoView({block:'center'});return;} setBookingService(svc); setServiceBookingMsg(''); setServiceBooking({ startTime: bookingParams.startTime, endTime: '', packageName: '' }); }}
                           >
-                            <i className="bi bi-plus me-1"></i>Add Service
+                            <i className="bi bi-plus me-1"></i>{svc.serviceType==='PREMIUM_SLOT'?'Select premium bay':'Add Service'}
                           </button>
                         </div>
                       </div>
@@ -351,7 +368,7 @@ export default function ParkingDetailsPage() {
                     <form onSubmit={handleBookService}>
                       <div className="modal-body p-4">
                         {serviceBookingMsg && (
-                          <div className={`alert ${serviceBookingMsg.startsWith('✅') ? 'alert-success' : 'alert-danger'} py-2 mb-3`}>{serviceBookingMsg}</div>
+                          <div className={`alert ${serviceBookingMsg.startsWith('Service reserved') ? 'alert-success' : 'alert-danger'} py-2 mb-3`}>{serviceBookingMsg}</div>
                         )}
                         <div className="mb-3">
                           <label className="form-label">Start Time</label>
@@ -373,17 +390,17 @@ export default function ParkingDetailsPage() {
                             <span className="text-muted">Service</span><span className="fw-bold">{bookingService.name}</span>
                           </div>
                           <div className="d-flex justify-content-between mb-1">
-                            <span className="text-muted">Duration</span><span>{bookingService.duration} min</span>
+                            <span className="text-muted">Duration</span><span>{minutes} min</span>
                           </div>
                           <div className="d-flex justify-content-between pt-2 border-top fw-bold">
-                            <span>Amount</span><span className="text-primary">₹{bookingService.price}</span>
+                            <span>Amount</span><span className="text-primary">₹{price.toFixed(2)}</span>
                           </div>
                         </div>
                       </div>
                       <div className="modal-footer border-top bg-light">
                         <button type="button" className="btn btn-outline-secondary" onClick={() => setBookingService(null)}>Cancel</button>
                         <button type="submit" className="btn btn-primary" disabled={serviceBookingLoading}>
-                          {serviceBookingLoading ? 'Booking...' : 'Confirm & Pay'}
+                          {serviceBookingLoading ? 'Booking...' : 'Reserve · pay at garage'}
                         </button>
                       </div>
                     </form>
@@ -431,7 +448,7 @@ export default function ParkingDetailsPage() {
                   >
                     <option value="" disabled>Select a vehicle</option>
                     {vehicles.map(v => (
-                      <option key={v._id} value={v._id}>{v.vehicleNumber} ({v.brand} {v.model})</option>
+                      <option key={v._id} value={v._id}>{[v.licensePlate,v.make,v.model].filter(Boolean).join(' · ')}</option>
                     ))}
                   </select>
                   {vehicles.length === 0 && (

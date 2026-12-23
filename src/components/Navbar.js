@@ -1,32 +1,34 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../state/AuthContext";
+import api from "../services/api";
 import { getInitials, getRoleInfo } from "../utilities/helpers";
 
 const PublicNavbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   return (
-    <nav className="ps-navbar">
+    <nav className="ps-navbar" onKeyDown={e=>{if(e.key==="Escape") {e.currentTarget.querySelector("[aria-expanded]")?.focus(); e.currentTarget.querySelector("[aria-expanded=true]")?.click();}}}>
       <div className="container-fluid px-4 d-flex align-items-center justify-content-between h-100">
         <Link className="ps-navbar-brand" to="/">
-          <i className="bi bi-car-front-fill" style={{ color: "var(--ps-secondary-fixed-dim)", fontSize: "1.5rem" }}></i>
+          <i className="bi bi-p-square-fill" style={{ color: "var(--ps-secondary-fixed-dim)", fontSize: "1.5rem" }}></i>
           ParkingSpot
         </Link>
         <div className="d-none d-lg-flex align-items-center gap-1">
-          <a href="#how-it-works" className="ps-nav-link">How It Works</a>
+          <Link className="ps-nav-link" to="/">Home</Link>
+          <a href="/#how-it-works" className="ps-nav-link">How It Works</a>
           <Link to="/register?role=owner" className="ps-nav-link">List Your Space</Link>
         </div>
         <div className="d-none d-lg-flex align-items-center gap-2">
           <Link to="/login" className="ps-nav-link">Sign In</Link>
-          <Link to="/register" className="btn btn-secondary btn-sm">Get Started</Link>
+          <Link to="/register" className="btn btn-secondary btn-sm">Get started</Link>
         </div>
-        <button className="d-lg-none btn btn-ghost border-0 p-1" onClick={() => setMenuOpen(o => !o)} style={{ color: "var(--ps-on-primary)" }}>
+        <button aria-label="Navigation" aria-expanded={menuOpen} className="d-lg-none btn btn-ghost border-0 p-1" onClick={() => setMenuOpen(o => !o)} style={{ color: "var(--ps-on-primary)" }}>
           <i className={`bi ${menuOpen ? "bi-x-lg" : "bi-list"} fs-4`}></i>
         </button>
       </div>
       {menuOpen && (
         <div style={{ background: "var(--ps-primary-container)", borderTop: "1px solid rgba(255,255,255,0.08)", padding: "1rem 1.5rem 1.5rem", display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-          <a href="#how-it-works" className="ps-nav-link" onClick={() => setMenuOpen(false)}>How It Works</a>
+          <a href="/#how-it-works" className="ps-nav-link" onClick={() => setMenuOpen(false)}>How It Works</a>
           <Link to="/register?role=owner" className="ps-nav-link" onClick={() => setMenuOpen(false)}>List Your Space</Link>
           <hr style={{ borderColor: "rgba(255,255,255,0.1)", margin: "0.75rem 0" }} />
           <Link to="/login" className="ps-nav-link" onClick={() => setMenuOpen(false)}>Sign In</Link>
@@ -44,6 +46,8 @@ const AppNavbar = () => {
   const roleInfo = getRoleInfo(user?.role);
   const [isOpen, setIsOpen] = useState(false);
   const wrapperRef = useRef(null);
+  const [unread,setUnread]=useState(0);
+  useEffect(()=>{let alive=true;const refresh=async()=>{try{const r=await api.get('/notifications');if(alive)setUnread(r.data.data?.unread||0);}catch(_){}};refresh();const timer=setInterval(refresh,15000);window.addEventListener('ps-notifications',refresh);return()=>{alive=false;clearInterval(timer);window.removeEventListener('ps-notifications',refresh)};},[user?._id]);
 
   useEffect(() => {
     const handleOutside = (e) => {
@@ -67,18 +71,18 @@ const AppNavbar = () => {
   const initials = getInitials(user?.firstName, user?.lastName);
 
   return (
-    <nav className="ps-navbar">
+    <nav className="ps-navbar" onKeyDown={e=>{if(e.key==="Escape") {e.currentTarget.querySelector("[aria-expanded]")?.focus(); e.currentTarget.querySelector("[aria-expanded=true]")?.click();}}}>
       <div className="container-fluid px-4 d-flex align-items-center justify-content-between h-100">
         <Link className="ps-navbar-brand" to={getDashboardPath()}>
-          <i className="bi bi-car-front-fill" style={{ color: "var(--ps-secondary-fixed-dim)", fontSize: "1.5rem" }}></i>
+          <i className="bi bi-p-square-fill" style={{ color: "var(--ps-secondary-fixed-dim)", fontSize: "1.5rem" }}></i>
           ParkingSpot
         </Link>
         <div className="d-flex align-items-center gap-2 ms-auto">
-          <Link to={`${getDashboardPath()}/notifications`} style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: 36, height: 36, color: "var(--ps-primary-fixed-dim)", borderRadius: "var(--radius-md)", textDecoration: "none" }}>
+          <Link aria-label="Notifications" to={`${getDashboardPath()}/notifications`} style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: 36, height: 36, color: "var(--ps-primary-fixed-dim)", borderRadius: "var(--radius-md)", textDecoration: "none" }}>
             <i className="bi bi-bell" style={{ fontSize: "1.2rem" }}></i>
-            <span style={{ position: "absolute", top: 4, right: 4, width: 8, height: 8, borderRadius: "50%", background: "var(--ps-error)", border: "1.5px solid var(--ps-primary-container)" }}></span>
+            {unread>0&&<span className="notification-count" aria-label={unread+" unread notifications"}>{unread>99?"99+":unread}</span>}
           </Link>
-          <div ref={wrapperRef} style={{ position: "relative" }}>
+          <div className="account-menu" ref={wrapperRef} style={{ position: "relative" }}>
             <button type="button" aria-haspopup="true" aria-expanded={isOpen} onClick={() => setIsOpen(prev => !prev)} style={{ display: "flex", alignItems: "center", gap: "0.5rem", background: isOpen ? "rgba(255,255,255,0.1)" : "transparent", border: "1px solid rgba(255,255,255,0.12)", borderRadius: "var(--radius-lg)", padding: "0.25rem 0.625rem 0.25rem 0.25rem", cursor: "pointer", transition: "all 0.15s", userSelect: "none" }}>
               <div style={{ width: 32, height: 32, borderRadius: "50%", background: "var(--ps-secondary)", color: "white", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-headline)", fontWeight: 700, fontSize: "0.8125rem", flexShrink: 0 }}>{initials}</div>
               <div className="d-none d-md-block" style={{ lineHeight: 1.15, textAlign: "left" }}>

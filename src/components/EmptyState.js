@@ -1,6 +1,6 @@
 import React from 'react';
 
-const EmptyState = ({ icon = '📭', title, description, action }) => {
+const EmptyState = ({ icon = '<i className="bi bi-inbox"/>', title, description, action }) => {
   return (
     <div className="ps-empty-state">
       <div className="ps-empty-icon">{icon}</div>

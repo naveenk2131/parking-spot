@@ -1,19 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../../services/api';
+import {Link} from 'react-router-dom';
 
 export default function AdminDashboard() {
   const [stats, setStats] = useState({
     users: 0, owners: 0, lots: 0, slots: 0, activeBookings: 0, totalBookings: 0, gmv: 0, platformRevenue: 0
   });
   const [loading, setLoading] = useState(true);
+  const [error,setError]=useState("");
 
   useEffect(() => {
     const fetchDashboard = async () => {
       try {
-        const res = await axios.get('http://localhost:5000/api/analytics/admin-dashboard', { withCredentials: true });
+        const res = await api.get('/analytics/admin-dashboard');
         setStats(res.data.data.dashboard);
       } catch (err) {
-        console.error('Failed to fetch admin stats', err);
+        setError(err.response?.data?.message||"Unable to retrieve platform metrics.");
       } finally {
         setLoading(false);
       }
@@ -21,13 +23,14 @@ export default function AdminDashboard() {
     fetchDashboard();
   }, []);
 
+  if(error)return <div className="alert alert-danger">{error}</div>;
   if (loading) return <div className="container mt-4">Loading platform data...</div>;
 
   return (
-    <div className="container mt-4 mb-5">
-      <div className="d-flex justify-content-between align-items-center mb-4">
+    <div className="container admin-overview mb-5">
+      <div className="overview-heading d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
         <h2 className="fw-bold">Platform Overview</h2>
-        <button className="btn btn-outline-dark btn-sm"><i className="bi bi-download me-2"></i>Export Report</button>
+        <button className="btn btn-outline-dark btn-sm" onClick={()=>{const csv="Metric,Value\n"+Object.entries(stats).map(([k,v])=>k+","+v).join("\n");const url=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));const a=document.createElement("a");a.href=url;a.download="parking-platform-report.csv";a.click();URL.revokeObjectURL(url);}}>Export CSV</button>
       </div>
 
       <div className="row g-4 mb-4">
@@ -61,6 +64,7 @@ export default function AdminDashboard() {
             <div className="ps-card-body">
               <span className="text-uppercase small text-muted">Active Bookings</span>
               <h2 className="fw-bold mb-0 text-primary">{stats.activeBookings.toLocaleString()}</h2>
+              {stats.totalBookings>0&&<div className="ratio-track" title="Active share of bookings"><span style={{width:(100*stats.activeBookings/stats.totalBookings)+'%'}}/></div>}
             </div>
           </div>
         </div>
@@ -107,28 +111,7 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      <div className="ps-card mt-4">
-        <div className="ps-card-header bg-dark text-white">
-          <h5 className="mb-0">Global Platform Settings</h5>
-        </div>
-        <div className="ps-card-body">
-          <div className="row align-items-center">
-            <div className="col-md-4">
-              <label className="fw-bold">Default Commission Rate</label>
-              <p className="text-muted small mb-0">Applies to all new parking lots created on the platform.</p>
-            </div>
-            <div className="col-md-4">
-              <div className="input-group">
-                <input type="number" className="form-control" defaultValue="12" min="10" max="15" />
-                <span className="input-group-text">%</span>
-              </div>
-            </div>
-            <div className="col-md-4 text-end">
-              <button className="btn btn-primary" onClick={() => alert('Commission rate updated platform-wide.')}>Update Configuration</button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div className="ps-card p-4 mt-4"><h5>Commission settings</h5><p>Adjust individual facility rates between 10% and 15%.</p><Link className="btn btn-secondary align-self-start" to="/admin/settings">Manage commissions</Link></div>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import {supabase} from './supabase';
 import api from './api';
 
 const userService = {
@@ -12,8 +13,12 @@ const userService = {
   },
 
   changePassword: async (currentPassword, newPassword) => {
-    const response = await api.put('/users/change-password', { currentPassword, newPassword });
-    return response.data;
+    const {data:{user}}=await supabase.auth.getUser();
+    const check=await supabase.auth.signInWithPassword({email:user.email,password:currentPassword});
+    if(check.error) throw check.error;
+    const {error}=await supabase.auth.updateUser({password:newPassword});
+    if(error) throw error;
+    return {success:true,message:'Password updated'};
   },
 
   // Admin only

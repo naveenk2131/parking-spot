@@ -1,3 +1,4 @@
+import {ServicePhoto} from '../../components/Editorial';
 import React, { useState, useEffect, useCallback } from 'react';
 import premiumServiceApi from '../../services/premiumService.service';
 
@@ -42,23 +43,30 @@ export default function OwnerPremiumServicesPage() {
   const [error, setError] = useState('');
   const [lots, setLots] = useState([]);
 
-  const fetchAll = useCallback(async () => {
-    setLoading(true);
+  const [refreshError,setRefreshError]=useState(false);
+
+  const fetchAll = useCallback(async (silent=false) => {
+    if(!silent)setLoading(true);
     try {
       const [svcRes, analyticsRes, bookingsRes] = await Promise.all([
         premiumServiceApi.getOwnerServices(),
         premiumServiceApi.getAnalytics(),
         premiumServiceApi.getOwnerBookings(),
       ]);
-      setServices(svcRes.data?.data?.services || []);
+      setRefreshError(false);setServices(svcRes.data?.data?.services || []);
       setAnalytics(analyticsRes.data?.data || null);
       setBookings(bookingsRes.data?.data?.bookings || []);
     } catch (e) {
-      console.error(e);
+      setRefreshError(true);
     } finally {
       setLoading(false);
     }
   }, []);
+
+  useEffect(()=>{
+    const timer=setInterval(()=>{if(!document.hidden&&!showModal)fetchAll(true)},15000);
+    return ()=>clearInterval(timer);
+  }, [showModal,fetchAll]);
 
   // Fetch owner's lots for the create form
   useEffect(() => {
@@ -128,7 +136,7 @@ export default function OwnerPremiumServicesPage() {
     try {
       await premiumServiceApi.updateService(svc._id, { status: newStatus });
       await fetchAll();
-    } catch (e) { console.error(e); }
+    } catch (e) { alert(e.response?.data?.message||'Unable to update service'); }
   };
 
   const handleDeactivate = async (id) => {
@@ -136,14 +144,16 @@ export default function OwnerPremiumServicesPage() {
     try {
       await premiumServiceApi.deleteService(id);
       await fetchAll();
-    } catch (e) { console.error(e); }
+    } catch (e) { alert(e.response?.data?.message||'Unable to update service'); }
   };
 
   const handleUpdateBookingStatus = async (id, status) => {
     try {
-      await premiumServiceApi.updateBookingStatus(id, status);
+      const amount=bookings.find(x=>x._id===id)?.amount;
+      if(status==='completed'&&!window.confirm('Confirm you received ₹'+amount+' for this service?'))return;
+      await premiumServiceApi.updateBookingStatus(id, status,amount);
       await fetchAll();
-    } catch (e) { console.error(e); }
+    } catch (e) { alert(e.response?.data?.message||'Unable to update service'); }
   };
 
   const formatCur = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 0 })}`;
@@ -153,6 +163,7 @@ export default function OwnerPremiumServicesPage() {
   return (
     <div className="animate-fade-in">
       {/* Header */}
+      {refreshError&&<p role="alert">Could not update services. <button className="btn btn-link" onClick={()=>fetchAll()}>Retry</button></p>}
       <div className="ps-page-header d-flex align-items-start justify-content-between flex-wrap gap-3">
         <div>
           <h1>Premium Services</h1>
@@ -263,6 +274,7 @@ export default function OwnerPremiumServicesPage() {
                 return (
                   <div key={svc._id} className="col-md-6 col-lg-4">
                     <div className="ps-card h-100">
+                      <ServicePhoto type={svc.serviceType}/>
                       <div className="ps-card-header d-flex justify-content-between align-items-center">
                         <div className="d-flex align-items-center gap-2">
                           <div style={{ width: 36, height: 36, borderRadius: 8, background: cfg.color + '20', display: 'flex', alignItems: 'center', justifyContent: 'center', color: cfg.color }}>
@@ -362,7 +374,7 @@ export default function OwnerPremiumServicesPage() {
                             </span>
                           </td>
                           <td>
-                            {b.serviceType === 'VALET' && b.status === 'confirmed' && (
+                            {b.serviceType === 'VALET' && !['completed','cancelled'].includes(b.status) && (
                               <select
                                 className="form-select form-select-sm"
                                 value={b.status}
@@ -370,7 +382,7 @@ export default function OwnerPremiumServicesPage() {
                                 style={{ minWidth: 140 }}
                               >
                                 {['confirmed', 'vehicle_received', 'parked', 'ready_for_pickup', 'completed'].map(s => (
-                                  <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>
+                                  <option key={s} value={s} disabled={s!==b.status&&['confirmed','vehicle_received','parked','ready_for_pickup','completed'].indexOf(s)!==['confirmed','vehicle_received','parked','ready_for_pickup','completed'].indexOf(b.status)+1}>{s.replace(/_/g, ' ')}</option>
                                 ))}
                               </select>
                             )}
@@ -499,7 +511,7 @@ export default function OwnerPremiumServicesPage() {
                         >
                           <option value="fixed">Fixed</option>
                           <option value="per_hour">Per Hour</option>
-                          <option value="per_kwh">Per kWh</option>
+                          
                           <option value="per_session">Per Session</option>
                         </select>
                       </div>

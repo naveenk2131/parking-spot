@@ -1,3 +1,4 @@
+import {ServicePhoto} from '../../components/Editorial';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import premiumServiceApi from '../../services/premiumService.service';
@@ -23,25 +24,30 @@ export default function CommuterPremiumServicesPage() {
   const [bookings, setBookings] = useState([]);
   const [availableServices, setAvailableServices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [message,setMessage]=useState('');
   const [cancelling, setCancelling] = useState(null);
 
-  const fetchBookings = useCallback(async () => {
-    setLoading(true);
+  const fetchBookings = useCallback(async (silent=false) => {
+    if(!silent)setLoading(true);
     try {
       const [res, allRes] = await Promise.all([
         premiumServiceApi.getMyBookings(),
         premiumServiceApi.getAllActiveServices()
       ]);
-      setBookings(res.data?.data?.bookings || []);
+      setMessage('');setBookings(res.data?.data?.bookings || []);
       setAvailableServices(allRes.data?.data?.services || []);
     } catch (e) {
-      console.error(e);
+      setMessage('Could not refresh service bookings.');
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { fetchBookings(); }, [fetchBookings]);
+  useEffect(() => {
+    fetchBookings();
+    const timer=setInterval(()=>{if(!document.hidden)fetchBookings(true)},15000);
+    return ()=>clearInterval(timer);
+  }, [fetchBookings]);
 
   const handleCancel = async (id) => {
     if (!window.confirm('Cancel this service booking?')) return;
@@ -50,7 +56,7 @@ export default function CommuterPremiumServicesPage() {
       await premiumServiceApi.cancelBooking(id, 'User requested cancellation');
       await fetchBookings();
     } catch (e) {
-      console.error(e);
+      setMessage(e.response?.data?.message||'Could not cancel service.');
     } finally {
       setCancelling(null);
     }
@@ -61,7 +67,7 @@ export default function CommuterPremiumServicesPage() {
   return (
     <div className="animate-fade-in">
       <div className="ps-page-header">
-        <h1>My Premium Services</h1>
+        <h1>My Premium Services</h1>{message&&<p role="alert">{message} <button className="btn btn-link" onClick={()=>fetchBookings()}>Refresh</button></p>}
         <p>Your EV charging, valet, car wash, and premium slot bookings.</p>
       </div>
 
@@ -77,7 +83,7 @@ export default function CommuterPremiumServicesPage() {
         <div className="row g-3">
           {bookings.map(b => {
             const cfg = SERVICE_TYPE_CONFIG[b.serviceType] || {};
-            const canCancel = !['completed', 'cancelled'].includes(b.status);
+            const canCancel = b.status==='confirmed'&&Date.parse(b.startTime)>Date.now();
             return (
               <div key={b._id} className="col-md-6 col-lg-4">
                 <div className="ps-card h-100">
@@ -175,6 +181,7 @@ export default function CommuterPremiumServicesPage() {
               return (
                 <div key={svc._id} className="col-md-6 col-lg-3">
                   <div className="ps-card h-100" style={{ borderTop: `3px solid ${cfg.color}` }}>
+                      <ServicePhoto type={svc.serviceType}/>
                     <div className="ps-card-body">
                       <div className="d-flex align-items-center gap-2 mb-3">
                         <div style={{ width: 40, height: 40, borderRadius: 8, background: cfg.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: cfg.color }}>

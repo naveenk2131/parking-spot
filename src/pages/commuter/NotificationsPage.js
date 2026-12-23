@@ -1,60 +1,14 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-
-export default function NotificationsPage() {
-  const [notifications, setNotifications] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    // For demo purposes, we'll mock these if API is not built, but let's try calling an API if it exists,
-    // otherwise fallback to mocked array to ensure the UI works for the demo.
-    setNotifications([
-      { _id: '1', type: 'reservation_confirmed', title: 'Booking Confirmed', message: 'Your booking for Slot 1A-04 is confirmed.', isRead: false, createdAt: new Date().toISOString() },
-      { _id: '2', type: 'qr_ready', title: 'Digital Pass Ready', message: 'Your QR code is ready for check-in.', isRead: false, createdAt: new Date().toISOString() },
-      { _id: '3', type: 'waitlist_availability', title: 'Waitlist Match Found!', message: 'A slot has opened up for your desired time. Confirm now.', isRead: true, createdAt: new Date(Date.now() - 86400000).toISOString() },
-      { _id: '4', type: 'overstay_warning', title: 'Overstay Warning', message: 'You have exceeded your booking duration. Extra charges apply.', isRead: true, createdAt: new Date(Date.now() - 172800000).toISOString() }
-    ]);
-    setLoading(false);
-  }, []);
-
-  const markAsRead = (id) => {
-    setNotifications(prev => prev.map(n => n._id === id ? { ...n, isRead: true } : n));
-  };
-
-  if (loading) return <div className="container mt-4">Loading notifications...</div>;
-
-  return (
-    <div className="container mt-4 mb-5">
-      <h2 className="fw-bold mb-4">Notifications</h2>
-      
-      <div className="ps-card border-0 shadow-sm">
-        <div className="ps-card-body p-0">
-          <ul className="list-group list-group-flush">
-            {notifications.map(notif => (
-              <li 
-                key={notif._id} 
-                className={`list-group-item p-4 ${!notif.isRead ? 'bg-light' : ''}`}
-                onClick={() => markAsRead(notif._id)}
-                style={{ cursor: 'pointer' }}
-              >
-                <div className="d-flex justify-content-between align-items-start">
-                  <div>
-                    <h6 className={`mb-1 ${!notif.isRead ? 'fw-bold' : ''}`}>
-                      {!notif.isRead && <span className="badge bg-primary me-2">New</span>}
-                      {notif.title}
-                    </h6>
-                    <p className="mb-0 text-muted">{notif.message}</p>
-                  </div>
-                  <small className="text-muted">{new Date(notif.createdAt).toLocaleDateString()}</small>
-                </div>
-              </li>
-            ))}
-            {notifications.length === 0 && (
-              <li className="list-group-item p-4 text-center text-muted">No notifications.</li>
-            )}
-          </ul>
-        </div>
-      </div>
-    </div>
-  );
+import React,{useState,useEffect,useCallback} from 'react';
+import {Link} from 'react-router-dom';
+import api from '../../services/api';
+import {useAuth} from '../../state/AuthContext';
+export default function NotificationsPage(){
+ const {user}=useAuth(),[rows,setRows]=useState([]),[error,setError]=useState(''),[loading,setLoading]=useState(true),[page,setPage]=useState(1),[pages,setPages]=useState(0),[unread,setUnread]=useState(0);
+ const load=useCallback(async()=>{try{const r=await api.get('/notifications',{params:{page}}),d=r.data.data;setRows(d.notifications||[]);setPages(d.pages||0);setUnread(d.unread||0);setError('');}catch(e){setError(e.response?.data?.message||'Unable to load notifications.');}finally{setLoading(false);}},[page]);
+ useEffect(()=>{load();const t=setInterval(load,15000);window.addEventListener('ps-notifications',load);return()=>{clearInterval(t);window.removeEventListener('ps-notifications',load)};},[load]);
+ const mark=async(id)=>{try{await api.patch(id?'/notifications/'+id+'/read':'/notifications/read-all');await load();window.dispatchEvent(new Event('ps-notifications'));}catch(e){setError('Could not update notification.');}};
+ function target(n){let e=n.relatedEntity;if(e?.entityType==='ParkingLot'&&user.role==='commuter')return '/commuter/parking/'+e.entityId;if(e?.entityType==='Reservation')return user.role==='owner'?'/owner/bookings':'/commuter/bookings';if(e?.entityType==='ServiceBooking')return '/'+user.role+'/premium-services';return null;}
+ return <div className="animate-fade-in"><div className="ps-page-header d-flex justify-content-between flex-wrap align-items-center"><div><h1>Notifications</h1><p>{unread} unread updates</p></div><button className="btn btn-outline-secondary" disabled={!unread} onClick={()=>mark()}>Mark all as read</button></div>
+ {error&&<div className="alert alert-danger">{error}</div>}<div className="ps-card">{loading?<div className="p-4">Loading notifications…</div>:rows.length===0?<div className="p-4">You're all caught up.</div>:rows.map(n=><article className={'notification-row '+(!n.isRead?'unread':'')} key={n._id}><i className="bi bi-bell"/><div className="flex-grow-1"><h6>{n.title}</h6><p>{n.message}</p><small>{new Date(n.createdAt).toLocaleString()}</small><div className="mt-2 d-flex gap-2">{target(n)&&<Link className="btn btn-sm btn-outline-secondary" to={target(n)} onClick={()=>mark(n._id)}>View details</Link>}{!n.isRead&&<button className="btn btn-sm btn-light" onClick={()=>mark(n._id)}>Mark as read</button>}</div></div></article>)}</div>
+ <div className="d-flex gap-2 mt-3"><button className="btn btn-light" disabled={page<=1} onClick={()=>setPage(p=>p-1)}>Previous</button><button className="btn btn-light" disabled={page>=pages} onClick={()=>setPage(p=>p+1)}>Next</button></div></div>;
 }

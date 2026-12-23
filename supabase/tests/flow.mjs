@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import {route} from '../functions/parking/router.js';
+export async function run(db){
+ const user=async role=>{
+  const id=crypto.randomUUID(),email=id+'@example.org';
+  await db`insert into auth.users(id,email,raw_user_meta_data) values(${id},${email},${db.json({role,firstName:'Test'})})`;
+  return (method,path,b={},q={})=>db.begin(async sql=>{
+   await sql`set local search_path=parking,pg_catalog`;
+   return route(sql,{id,email},method,path,b,q);
+  });
+ };
+ const owner=await user('owner'),outsider=await user('owner'),driver=await user('admin'),second=await user('commuter');
+ assert.equal((await driver('GET','auth/me')).user.role,'commuter');
+ await assert.rejects(driver('GET','admin/bookings'),{statusCode:403});
+ const temporary=(await driver('POST','vehicles',{licensePlate:'ka01ab0042'})).vehicle;
+ const vehiclePath='vehicles/'+temporary._id;
+ assert.equal((await driver('GET',vehiclePath)).vehicle.licensePlate,'KA01AB0042');
+ await assert.rejects(second('GET',vehiclePath),{statusCode:403});
+ await assert.rejects(second('DELETE',vehiclePath),{statusCode:403});
+ await driver('PUT',vehiclePath,{color:'Blue'});
+ assert.equal((await driver('GET',vehiclePath)).vehicle.color,'Blue');
+ await driver('DELETE',vehiclePath);
+ assert.equal((await driver('GET','vehicles')).vehicles.length,0);
+ await assert.rejects(driver('POST','vehicles',{licensePlate:''}));
+ console.log('PASS vehicle CRUD, validation and cross-account access');
+ const lot=(await owner('POST','parking',{name:'Sample',address:{street:'1',city:'Bengaluru'},pricing:{basePrice:100},totalCapacity:3,lat:12,lng:77})).parkingLot._id;
+ await assert.rejects(outsider('GET','parking/'+lot),{statusCode:403});
+ const floor=(await owner('POST','parking/floors',{parkingLot:lot,label:'Ground',floorNumber:0,totalSlots:3})).floor._id;
+ const slot=async slotNumber=>(await owner('POST','parking/slots',{floor,slotNumber})).slot._id;
+ const parkingSlotId=await slot('A12');await slot('A13');
+ assert.equal((await owner('GET','parking/my-lots')).parkingLots[0].availableSlots,2);
+ assert.equal((await owner('GET','parking/'+lot+'/floors')).floors[0].availableSlots,2);
+ assert.equal((await owner('GET','parking/floors/'+floor+'/slots')).slots.length,2);
+ const car=async who=>(await who('POST','vehicles',{licensePlate:'KA1234'})).vehicle._id;
+ const vehicleId=await car(driver),car2=await car(second);
+ const startTime=new Date(Date.now()-5000).toISOString(),endTime=new Date(Date.parse(startTime)+3600000).toISOString();
+ const body={vehicleId,startTime,endTime,parkingSlotId,parkingLotId:lot,totalAmount:.01};
+ const results=await Promise.allSettled([driver('POST','bookings',body),second('POST','bookings',{...body,vehicleId:car2})]);
+ assert.equal(results.filter(x=>x.status==='fulfilled').length,1,results.map(x=>x.reason?.stack).join('\n'));
+ const i=results.findIndex(x=>x.value),who=[driver,second][i],r=results[i].value.reservation;
+ assert.equal(r.totalAmount,100);
+ const base='bookings/'+r._id;
+ await assert.rejects([second,driver][i]('GET',base),{statusCode:403});
+ const pay=async()=>who('POST',base+'/pay');
+ await assert.rejects(who('POST',base+'/order'),{statusCode:503});const first=(await pay()).reservation;assert.equal(first.paymentStatus,'due');const pass=first.passCode;
+ assert.equal((await pay()).reservation.passCode,pass);
+ await owner('PATCH','parking/slots/'+parkingSlotId,{status:'maintenance'});
+ const changed=(await who('GET',base)).reservation;
+ assert.notEqual(changed.passCode,pass);
+ assert.equal(changed.totalAmount,first.totalAmount);
+ assert.notEqual(changed.parkingSlot._id,parkingSlotId);
+ await assert.rejects(owner('POST','bookings/check-in',{passCode:pass}),{statusCode:404});
+ const checkIn=u=>u('POST','bookings/check-in',{passCode:changed.passCode});
+ await assert.rejects(checkIn(outsider),{statusCode:403});
+ await checkIn(owner);await assert.rejects(checkIn(owner),{statusCode:409});
+ await assert.rejects(owner('POST',base+'/complete'),{statusCode:409});await owner('POST',base+'/complete',{amount:100,received:true});
+ assert.equal((await owner('GET','analytics/health')).health.totalRevenue,88);
+ await who('POST','reviews',{reservationId:r._id,rating:5});
+ assert.equal((await who('GET','search/'+lot)).parkingLot.rating.average,5);
+ const serviceId=(await owner('POST','premium-services/lot/'+lot,{serviceType:'VALET',price:20,name:'Valet',capacity:1,pricingType:'flat'})).service._id;
+ const request={serviceId,startTime:new Date(Date.now()+60000).toISOString(),endTime,vehicleId};
+ const visit=await driver('POST','premium-services/book',request);
+ await assert.rejects(second('POST','premium-services/book',{...request,vehicleId:car2}),{statusCode:409});
+ await driver('PATCH','premium-services/bookings/'+visit.booking._id+'/cancel');
+ const later=new Date(Date.now()+7200000).toISOString(),until=new Date(Date.now()+10800000).toISOString();
+ const future=await driver('POST','bookings',{...body,parkingSlotId:changed.parkingSlot._id,startTime:later,endTime:until});
+ const url='bookings/'+future.reservation._id;
+ await driver('POST',url+'/pay');
+ const adj=await second('POST','bookings',{...body,parkingSlotId:changed.parkingSlot._id,vehicleId:car2,startTime:until,endTime:new Date(Date.now()+14400000).toISOString()});
+ await assert.rejects(driver('POST',url+'/extend',{additionalEndTime:new Date(Date.now()+12600000).toISOString()}),{statusCode:409});
+ await second('POST','bookings/'+adj.reservation._id+'/cancel');
+ await driver('POST',url+'/extend',{additionalEndTime:new Date(Date.now()+12600000).toISOString()});
+ assert.equal((await driver('POST',url+'/cancel')).reservation.paymentStatus,'cancelled');
+ await driver('PUT','users/favorites/'+lot,{saved:true});
+ assert.equal((await driver('GET','users/favorites')).lots.length,1);
+ await driver('PUT','users/favorites/'+lot,{saved:false});
+ assert.equal((await driver('GET','users/favorites')).lots.length,0);
+ assert.ok((await owner('GET','notifications')).unread);
+ await paymentsTest(db,driver,{...body,parkingSlotId:changed.parkingSlot._id});
+ console.log('PASS roles, garage, concurrency, quote, replay, recovery, gate, revenue, review, service capacity, cancellation, notifications');
+}
+
+async function paymentsTest(db,driver,body){
+ const {webhook}=await import('../functions/parking/payments.js');
+ const {createHmac}=await import('node:crypto');
+ const original=globalThis.fetch;
+ const secret=crypto.randomUUID();
+ const sign=text=>createHmac('sha256',secret).update(text).digest('hex');
+ const suffix=secret.replaceAll('-','');
+ const payment={id:'pay_'+suffix,order_id:'order_'+suffix,status:'captured',amount:10000,currency:'INR'};
+ globalThis.Deno={env:{get:()=>secret}};
+ globalThis.fetch=async(url,options)=>Response.json(options.method==='POST'?{id:payment.order_id}:payment);
+ const event=async(e,valid=true)=>{
+  const raw=JSON.stringify(e);
+  return webhook(db,new Request('https://example.invalid',{method:'POST',headers:{'x-razorpay-signature':valid?sign(raw):'bad'},body:raw}));
+ };
+ try{
+  const start=Date.now()+5*3600000;
+  const book=async(offset)=>{
+   const r=await driver('POST','bookings',{...body,startTime:new Date(start+offset).toISOString(),endTime:new Date(start+offset+3600000).toISOString()});
+   const base='bookings/'+r.reservation._id;
+   assert.equal((await driver('POST',base+'/order')).amount,10000);
+   return base;
+  };
+  const base=await book(0);
+  const proof={razorpay_payment_id:payment.id,razorpay_order_id:payment.order_id,razorpay_signature:'bad'};
+  await assert.rejects(driver('POST',base+'/verify-payment',proof),{statusCode:401});
+  const captured={event:'payment.captured',payload:{payment:{entity:payment}}};
+  await assert.rejects(event(captured,false),{statusCode:401});
+  proof.razorpay_signature=sign(payment.order_id+'|'+payment.id);
+  assert.equal((await driver('POST',base+'/verify-payment',proof)).status,'paid');
+  assert.equal((await event(captured)).status,'paid');
+  assert.equal((await driver('POST',base+'/cancel')).reservation.paymentStatus,'refund_required');
+  await event({event:'refund.processed',payload:{refund:{entity:{id:'rfnd_'+suffix,payment_id:payment.id,amount:10000}}}});
+  assert.equal((await driver('GET',base)).reservation.paymentStatus,'refunded');
+  payment.id+='B';payment.order_id+='B';
+  const second=await book(3600000);
+  await driver('POST',second+'/cancel');
+  assert.equal((await event(captured)).status,'refund_required');
+  assert.equal((await driver('GET',second)).reservation.status,'cancelled');
+  console.log('PASS signed gateway fixtures, invalid signature, replay, refund, late capture');
+ }finally{globalThis.fetch=original;delete globalThis.Deno}
+}

@@ -1,7 +1,8 @@
+import ReturnToCar from '../../components/ReturnToCar';
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../state/AuthContext";
-import axios from "axios";
+import api from "../../services/api";
 
 const getGreeting = () => {
   const h = new Date().getHours();
@@ -33,25 +34,24 @@ const statusColors = {
 
 const CommuterDashboard = () => {
   const { user } = useAuth();
+  const [summary,setSummary]=useState({});
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    axios.get("http://localhost:5000/api/bookings/my-bookings", { withCredentials: true })
-      .then(res => setBookings(res.data.data.reservations || []))
+    api.get("/bookings/my-bookings")
+      .then(res => {setSummary(res.data.data.summary||{});setBookings(res.data.data.reservations || [])})
       .catch(err => console.error("Bookings fetch failed", err))
       .finally(() => setLoading(false));
   }, []);
 
-  const totalSpent = bookings.filter(b => ["completed","active"].includes(b.status)).reduce((acc, b) => acc + (b.totalAmount || 0), 0);
-  const completed  = bookings.filter(b => b.status === "completed").length;
-  const upcoming   = bookings.filter(b => ["pending","confirmed"].includes(b.status)).length;
+  const {spent:totalSpent=0,completed=0,upcoming=0}=summary;
 
   const quickActions = [
     { icon: "bi-search",         title: "Find Parking",      desc: "Search available spots near you",             to: "/commuter/find-parking", btn: "Search Now"      },
     { icon: "bi-car-front-fill", title: "My Vehicles",       desc: "Manage your registered vehicles",              to: "/commuter/vehicles",     btn: "Manage"          },
     { icon: "bi-calendar-check", title: "My Bookings",       desc: "View all your reservations",                  to: "/commuter/bookings",     btn: "View Bookings"   },
-    { icon: "bi-stars",          title: "Premium Services",  desc: "EV Charging, Valet, Car Wash & more",         to: "/commuter/premium",      btn: "Explore"         },
+    { icon: "bi-stars",          title: "Premium Services",  desc: "EV Charging, Valet, Car Wash & more",         to: "/commuter/premium-services",      btn: "Explore"         },
   ];
 
   if (loading) return (
@@ -66,11 +66,11 @@ const CommuterDashboard = () => {
   return (
     <div className="animate-fade-in">
       {/* Page header */}
-      <div className="ps-page-header d-flex align-items-start justify-content-between flex-wrap gap-3">
+      <div className="overview-heading ps-page-header d-flex align-items-start justify-content-between flex-wrap gap-3">
         <div>
           <div className="label-code mb-1" style={{ color: "var(--ps-secondary)" }}>
             <span className="live-dot me-2"></span>
-            LIVE SESSION
+            Driver overview
           </div>
           <h1>
             {getGreeting()}, {user?.firstName}
@@ -83,9 +83,10 @@ const CommuterDashboard = () => {
       </div>
 
       {/* KPI Stats */}
+      <details className="driver-tool"><summary><i className="bi bi-crosshair me-2"/>Find my car · Save a location or walk back</summary><ReturnToCar/></details>
       <div className="row g-3 mb-4">
         <div className="col-6 col-lg-3">
-          <StatCard icon={<i className="bi bi-card-list"></i>} label="Total Bookings" value={bookings.length} sub="All time" />
+          <StatCard icon={<i className="bi bi-card-list"></i>} label="Total Bookings" value={summary.total??0} sub="All time" />
         </div>
         <div className="col-6 col-lg-3">
           <StatCard icon={<i className="bi bi-clock"></i>} label="Upcoming" value={upcoming} sub="Pending + Confirmed" accentColor="#7c5800" />
@@ -170,7 +171,7 @@ const CommuterDashboard = () => {
                           {b.parkingLot?.name || "Unknown Lot"}
                         </div>
                         <div className="label-code" style={{ color: "var(--ps-on-surface-variant)", marginTop: 2 }}>
-                          Slot {b.slot?.slotNumber || "—"}
+                          Slot {b.parkingSlot?.slotNumber || "—"}
                         </div>
                       </td>
                       <td>

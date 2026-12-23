@@ -1,74 +1,12 @@
-import React, { useState } from 'react';
+import React,{useState,useEffect,useCallback} from 'react';
 import api from '../../services/api';
-
-export default function OwnerBookingsPage() {
-  const [passCode, setPassCode] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState('');
-
-  const handleCheckIn = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setResult(null);
-    setError('');
-
-    try {
-      const res = await api.post('/bookings/check-in', { passCode });
-      setResult(res.data.data.reservation);
-      setPassCode('');
-    } catch (err) {
-      setError(err.response?.data?.message || 'Check-in failed');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="container mt-4">
-      <h2 className="fw-bold mb-4">Manage Bookings & Check-In</h2>
-
-      <div className="row">
-        <div className="col-md-6">
-          <div className="ps-card">
-            <div className="ps-card-header bg-dark text-white">
-              <h5 className="mb-0">Manual Check-In</h5>
-            </div>
-            <div className="ps-card-body">
-              <form onSubmit={handleCheckIn}>
-                <div className="mb-3">
-                  <label className="form-label">Pass Code</label>
-                  <input 
-                    type="text" 
-                    className="form-control" 
-                    placeholder="Enter booking pass code (e.g. PS-XXXXX)"
-                    value={passCode}
-                    onChange={(e) => setPassCode(e.target.value.toUpperCase())}
-                    required
-                  />
-                  <div className="form-text">In a real app, this would also support QR scanning via device camera.</div>
-                </div>
-                <button type="submit" className="btn btn-primary w-100" disabled={loading}>
-                  {loading ? 'Verifying...' : 'Verify & Check-In'}
-                </button>
-              </form>
-
-              {error && <div className="alert alert-danger mt-3 mb-0">{error}</div>}
-
-              {result && (
-                <div className="alert alert-success mt-3 mb-0">
-                  <h6 className="fw-bold"><i className="bi bi-check-circle-fill me-2"></i>Check-in Successful</h6>
-                  <ul className="mb-0 small">
-                    <li>Slot: {result.parkingSlot.slotNumber}</li>
-                    <li>Vehicle: {result.vehicle?.licensePlate || 'Unknown'}</li>
-                    <li>Time: {new Date(result.actualCheckIn).toLocaleTimeString()}</li>
-                  </ul>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+export default function OwnerBookingsPage(){
+ const [passCode,setPassCode]=useState(''),[rows,setRows]=useState([]),[error,setError]=useState(''),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false),[page,setPage]=useState(1),[pages,setPages]=useState(0);
+ const load=useCallback(async()=>{try{const r=await api.get('/bookings/owner-bookings',{params:{page}});setRows(r.data.data.reservations||[]);setPages(r.data.data.pagination?.pages||0);}catch(e){setError(e.response?.data?.message||'Could not load bookings.');}},[page]);
+ useEffect(()=>{load();const t=setInterval(load,10000);window.addEventListener('ps-inventory',load);return()=>{clearInterval(t);window.removeEventListener('ps-inventory',load)}},[load]);
+ const act=async(path,payload={})=>{setBusy(true);setError('');setMsg('');try{const r=await api.post(path,payload);setMsg(r.data.message);setPassCode('');await load();}catch(e){setError(e.response?.data?.message||'Action failed.');}finally{setBusy(false)}};
+ return <div className="animate-fade-in"><div className="ps-page-header"><h1>Arrival & departure desk</h1><p>Manage confirmed reservations, verify the pass, and release the exact bay.</p></div>
+ <div className="ps-card p-4 mb-4"><form onSubmit={e=>{e.preventDefault();act('/bookings/check-in',{passCode})}}><label className="form-label fw-bold" htmlFor="pass">Check in using digital pass code</label><div className="d-flex gap-2 flex-wrap"><input id="pass" className="form-control flex-grow-1" style={{width:'auto'}} value={passCode} onChange={e=>setPassCode(e.target.value)} placeholder="PS-…" required/><button className="btn btn-secondary" disabled={busy}>Verify & check in</button></div></form></div>
+ {error&&<div className="alert alert-danger" role="alert">{error}</div>}{msg&&<div className="alert alert-success" role="status">{msg}</div>}
+ <section className="ps-card p-3"><h2 className="h5 mb-3">Recent reservations</h2>{rows.length===0?<p>No reservations yet.</p>:<div className="table-responsive"><table className="table align-middle"><thead><tr><th>Parking / bay</th><th>Driver</th><th>Scheduled period</th><th>Status</th><th>Amount</th><th>Action</th></tr></thead><tbody>{rows.map(r=><tr key={r._id}><td><strong>{r.parkingLot?.name}</strong><div>{r.parkingSlot?.slotNumber}</div></td><td>{r.commuter?.firstName} {r.commuter?.lastName}<div className="small text-muted">{r.vehicle?.licensePlate}</div></td><td>{new Date(r.startTime).toLocaleString()}<br/>{new Date(r.endTime).toLocaleString()}</td><td><span className="badge text-bg-light">{r.status.replaceAll('_',' ')}</span></td><td>₹{r.totalAmount}</td><td>{r.status==='active'&&<button className="btn btn-sm btn-secondary" disabled={busy} onClick={()=>{const amount=Number((r.totalAmount-(r.amountPaid||0)).toFixed(2));if(window.confirm(amount?'Confirm receipt of ₹'+amount+' and check out?':'Already paid. Check out?'))act('/bookings/'+r._id+'/complete',{received:true,amount})}}>{r.paymentStatus==='paid'?'Check out':'Collect ₹'+(r.totalAmount-(r.amountPaid||0)).toFixed(2)+' & check out'}</button>}{r.status==='confirmed'&&<small>Awaiting arrival</small>}</td></tr>)}</tbody></table></div>}<div className="d-flex gap-2"><button className="btn btn-light" disabled={page<=1} onClick={()=>setPage(p=>p-1)}>Previous</button><button className="btn btn-light" disabled={page>=pages} onClick={()=>setPage(p=>p+1)}>Next</button></div></section></div>;
 }

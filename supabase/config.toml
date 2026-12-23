@@ -1,0 +1,5 @@
+project_id = "parkingspot"
+[functions.parking]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/parking/index.js"

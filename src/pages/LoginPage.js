@@ -1,3 +1,6 @@
+import {demo} from '../services/supabase';
+import {authMessage} from '../services/auth.service';
+import BayScene from '../components/BayScene';
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../state/AuthContext';
@@ -9,7 +12,7 @@ export default function LoginPage() {
   const location = useLocation();
   const from = location.state?.from?.pathname;
 
-  const [formData, setFormData] = useState({ email: '', password: '' });
+  const [formData, setFormData] = useState({ email: location.state?.email || '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -26,30 +29,32 @@ export default function LoginPage() {
     try {
       const result = await login(formData.email, formData.password);
       const role = result.user.role;
-      const destination = from || (
-        role === 'admin' ? '/admin' :
-        role === 'owner' ? '/owner' : '/'
-      );
+      const home = '/'+role;
+      const destination = from?.startsWith(home+'/') ? from : home;
       navigate(destination, { replace: true });
     } catch (err) {
-      setError(getErrorMessage(err));
+      if(err.code==='email_not_confirmed'){
+        navigate('/confirm-email',{state:{email:formData.email.trim()},replace:true});
+        return;
+      }
+      setError(authMessage(err)||getErrorMessage(err));
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', backgroundColor: 'var(--ps-background)' }}>
+    <div className="auth-shell" style={{ minHeight: '100vh', display: 'flex', backgroundColor: 'var(--ps-background)' }}>
       {/* Left side: Form */}
       <div className="d-flex flex-column justify-content-center px-4 col-12 col-lg-5" style={{ backgroundColor: 'var(--ps-surface)', borderRight: '1px solid var(--ps-border)' }}>
         <div className="w-100 mx-auto animate-fade-in" style={{ maxWidth: '400px' }}>
           <Link to="/" className="text-decoration-none d-flex align-items-center gap-2 mb-5">
-            <i className="bi bi-car-front-fill text-accent fs-3"></i>
+            <i className="bi bi-p-square-fill text-accent fs-3"></i>
             <span className="fs-3 fw-bold text-primary">ParkingSpot</span>
           </Link>
           
           <h2 className="mb-2">Welcome back</h2>
-          <p className="text-muted mb-4">Sign in to manage your parking.</p>
+          <p className="text-muted mb-4">{demo?'Demo sign-in for drivers and owners. New here? Create an account below.':'Commuters and owners sign in here. Your account opens the right dashboard.'}</p>
 
           {error && (
             <div className="alert alert-danger d-flex align-items-center gap-2 py-2" role="alert">
@@ -57,7 +62,7 @@ export default function LoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} noValidate>
+          <form onSubmit={handleSubmit}>
             <div className="mb-3">
               <label className="form-label" htmlFor="login-email">Email address</label>
               <input
@@ -75,8 +80,8 @@ export default function LoginPage() {
 
             <div className="mb-4">
               <div className="d-flex justify-content-between align-items-center mb-1">
-                <label className="form-label mb-0" htmlFor="login-password">Password</label>
-                <a href="#!" className="text-decoration-none text-accent" style={{ fontSize: '0.875rem' }}>Forgot password?</a>
+                <label className="form-label mb-0" htmlFor="login-password">Password</label><Link to="/forgot-password">Forgot password?</Link>
+                
               </div>
               <div className="input-group">
                 <input
@@ -113,6 +118,7 @@ export default function LoginPage() {
               ) : 'Sign In'}
             </button>
           </form>
+          {!demo && <div className="text-center mb-3"><Link to="/confirm-email" state={{email:formData.email.trim()}}>Need a confirmation link?</Link></div>}
 
           <div className="text-center">
             <span className="text-muted" style={{ fontSize: '0.875rem' }}>Don't have an account? </span>
@@ -124,22 +130,7 @@ export default function LoginPage() {
       </div>
 
       {/* Right side: Visual (Desktop Only) */}
-      <div className="d-none d-lg-flex col-lg-7 flex-column justify-content-center align-items-center position-relative overflow-hidden p-5">
-        {/* Background decorative pattern */}
-        <div style={{
-          position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-          backgroundImage: 'radial-gradient(circle at 20% 150%, var(--ps-accent) 0%, transparent 50%), radial-gradient(circle at 80% -50%, var(--ps-primary-light) 0%, transparent 50%)',
-          opacity: 0.1, zIndex: 0
-        }}></div>
-        
-        <div className="z-1 text-center" style={{ maxWidth: '480px' }}>
-          <i className="bi bi-shield-check text-primary mb-4" style={{ fontSize: '4rem' }}></i>
-          <h2 className="mb-3">Secure, Verified Parking</h2>
-          <p className="text-muted" style={{ fontSize: '1.125rem' }}>
-            All locations on the ParkingSpot platform are verified for security, accessibility, and strict adherence to reservations.
-          </p>
-        </div>
-      </div>
+      <aside className="auth-art d-none d-lg-flex col-lg-7"><BayScene/><h2>One bay. One digital pass.</h2><p>Find your spot on the floor plan before you arrive.</p></aside>
     </div>
   );
 }

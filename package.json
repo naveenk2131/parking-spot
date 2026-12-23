@@ -4,6 +4,7 @@
   "private": true,
   "dependencies": {
     "@react-google-maps/api": "^2.20.8",
+    "@supabase/supabase-js": "2.120.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
@@ -23,10 +24,17 @@
     "web-vitals": "^2.1.4"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
+    "start": "node node_modules/react-scripts/scripts/start.js",
+    "build": "node node_modules/react-scripts/scripts/build.js",
     "test": "react-scripts test",
-    "eject": "react-scripts eject"
+    "eject": "react-scripts eject",
+    "prestart": "node checks/environment.cjs development",
+    "prebuild": "node checks/environment.cjs production",
+    "lint": "node node_modules/eslint/bin/eslint.js src --ext .js,.jsx",
+    "release": "npm run lint && npm run build && node checks/release.mjs",
+    "demo": "node demo/start.cjs",
+    "demo:stop": "node demo/start.cjs stop",
+    "demo:build": "node demo/build.cjs"
   },
   "eslintConfig": {
     "extends": [

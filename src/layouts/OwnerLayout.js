@@ -1,5 +1,5 @@
 import React from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { AppNavbar } from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 
@@ -35,7 +35,7 @@ const OwnerLayout = () => {
       <AppNavbar />
       <div className="ps-dashboard-layout">
         <Sidebar navItems={ownerNav} />
-        <main className="ps-main-content">
+        <main className="ps-main-content studio-owner" key={useLocation().pathname}>
           <Outlet />
         </main>
       </div>

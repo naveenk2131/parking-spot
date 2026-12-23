@@ -1,0 +1,34 @@
+recheck87:PASS vehicle CRUD, validation and cross-account access
+recheck87:PASS signed gateway fixtures, invalid signature, replay, refund, late capture
+recheck87:PASS roles, garage, concurrency, quote, replay, recovery, gate, revenue, review, service capacity, cancellation, notifications
+recheck87:PASS profile, distance/filtering, premium pricing, held/confirmed/occupied/released, recommendation, commission and simulation
+recheck87:PASS missed arrivals, overstay detection, expired hold rejection and bay release
+recheck87:PASS waitlist release, notices, assistant, administration, user suspension and reactivation
+recheck87:PASS service collection, valet transitions, wash, charging, adjacent capacity, deletion and deactivation guards
+recheck87:PASS reduced motion
+recheck87:PASS empty form rejection
+recheck87:PASS owner create lot, floor, slot
+recheck87:PASS vehicle label and selection after duration change
+recheck87:PASS vehicle, pick bay, checkout, pass
+recheck87:Scanned commuter 8
+recheck87:Scanned owner 9
+recheck87:PASS CSV export
+recheck87:Scanned admin 10
+driver87:PASS hero, widths, empty input, GPS, reload, walking URL, ICS, edit, clear, denied GPS, manual save
+driver87:PASS cost comparison and links
+driver87:PASS booking calendar []
+driver87:PASS owner
+driver87:PASS admin
+driver87:PASS commuter
+smoke87:PASS landing
+smoke87:PASS login
+smoke87:PASS register
+smoke87:PASS owner
+smoke87:PASS admin
+smoke87:PASS commuter
+smoke87:PASS pass change, stale response, offline safety, reconnect, admission and cancellation
+smoke87:PASS 7 environment checks
+smoke87:PASS local demo routes and bundle
+smoke87:PASS entrypoints and common frontend secret patterns
+anon87:PASS denied anonymous read bookings/my-bookings
+anon87:PASS denied anonymous read admin/payments

@@ -1,3 +1,4 @@
+import {uploadPhoto} from '../../services/supabase';
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import api from "../../services/api";
@@ -12,10 +13,10 @@ export default function ParkingLotsPage() {
     name: "", description: "", street: "", city: "",
     state: "", postalCode: "", country: "India",
     totalCapacity: "", lat: "", lng: "",
-    pricing_basePrice: "40", amenities: []
+    pricing_basePrice: "40", imageUrl: "", amenities: []
   });
 
-  useEffect(() => { fetchLots(); }, []);
+  useEffect(() => { fetchLots(); window.addEventListener('ps-inventory',fetchLots);return ()=>window.removeEventListener('ps-inventory',fetchLots); }, []);
 
   const fetchLots = async () => {
     try {
@@ -46,7 +47,7 @@ export default function ParkingLotsPage() {
       name: "", description: "", street: "", city: "",
       state: "", postalCode: "", country: "India",
       totalCapacity: "", lat: "", lng: "",
-      pricing_basePrice: "40", amenities: []
+      pricing_basePrice: "40", imageUrl: "", amenities: []
     });
     setFormError("");
   };
@@ -67,8 +68,9 @@ export default function ParkingLotsPage() {
           country: formData.country.trim() || "India",
         },
         totalCapacity: Number(formData.totalCapacity),
-        pricing: { basePrice: Number(formData.pricing_basePrice) || 40 },
+        pricing: { basePrice: Number(formData.pricing_basePrice) },
         amenities: formData.amenities,
+        images: formData.imageUrl.trim() ? [formData.imageUrl.trim()] : [],
         status: "active",
       };
       if (formData.lat && formData.lng) {
@@ -76,6 +78,8 @@ export default function ParkingLotsPage() {
         payload.lng = Number(formData.lng);
       }
 
+      const file=document.getElementById('garage-file')?.files?.[0];
+      if(file)payload.images.unshift(await uploadPhoto(file));
       await api.post("/parking", payload);
       setShowModal(false);
       resetForm();
@@ -251,14 +255,14 @@ export default function ParkingLotsPage() {
                       </div>
 
                       <div className="col-12">
-                        <label className="form-label">Location Coordinates <span className="text-muted">(Optional — for map display)</span></label>
+                        <label className="form-label">Location coordinates <span className="text-muted">(required for search)</span></label>
                         <div className="row g-2">
                           <div className="col-6">
-                            <input type="number" step="any" className="form-control" name="lat" value={formData.lat}
+                            <input type="number" step="any" className="form-control" name="lat" required min="-90" max="90" value={formData.lat}
                               onChange={handleChange} placeholder="Latitude e.g. 12.9352" />
                           </div>
                           <div className="col-6">
-                            <input type="number" step="any" className="form-control" name="lng" value={formData.lng}
+                            <input type="number" step="any" className="form-control" name="lng" required min="-180" max="180" value={formData.lng}
                               onChange={handleChange} placeholder="Longitude e.g. 77.6244" />
                           </div>
                         </div>
@@ -266,7 +270,7 @@ export default function ParkingLotsPage() {
                       </div>
 
                       <div className="col-12">
-                        <label className="form-label">Amenities</label>
+                        <label htmlFor="garage-file">Upload a public garage photo (up to 4 MB)</label><input className="form-control mb-2" type="file" id="garage-file" accept="image/jpeg,image/png,image/webp"/><label className="form-label">Facility photograph (HTTPS URL)</label><input type="url" className="form-control mb-3" name="imageUrl" value={formData.imageUrl} onChange={handleChange} placeholder="https://…"/><label className="form-label">Amenities</label>
                         <div className="d-flex flex-wrap gap-2">
                           {AMENITY_OPTIONS.map(a => (
                             <button type="button" key={a.value}

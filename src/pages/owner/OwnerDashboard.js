@@ -10,6 +10,7 @@ const StatCard = ({ icon, label, value, sub, accentColor = "var(--ps-secondary)"
       <div className="stat-icon" style={{ background: accentColor + "15", color: accentColor }}>{icon}</div>
     </div>
     <div className="stat-value mt-2">{value}</div>
+    {String(value).endsWith("%") && <div className="ratio-track"><span style={{width:value}}/></div>}
     {sub && <div style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "var(--ps-secondary)", marginTop: 4 }}>{sub}</div>}
   </div>
 );
@@ -17,15 +18,17 @@ const StatCard = ({ icon, label, value, sub, accentColor = "var(--ps-secondary)"
 const OwnerDashboard = () => {
   const { user } = useAuth();
   const [data, setData] = useState({ health: {}, insights: [] });
+  const [failed,setFailed]=useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     api.get("/analytics/health")
       .then(res => setData(res.data.data))
-      .catch(err => console.error("Analytics failed", err))
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }, []);
 
+  if(failed) return <div className="alert alert-warning">Unable to load facility metrics. <button className="btn btn-outline-dark" onClick={()=>window.location.reload()}>Retry</button></div>;
   if (loading) return (
     <div className="d-flex align-items-center justify-content-center" style={{ minHeight: "40vh" }}>
       <div className="text-center">
@@ -41,11 +44,11 @@ const OwnerDashboard = () => {
   return (
     <div className="animate-fade-in pb-4">
       {/* Page Header */}
-      <div className="ps-page-header d-flex align-items-start justify-content-between flex-wrap gap-3">
+      <div className="overview-heading ps-page-header d-flex align-items-start justify-content-between flex-wrap gap-3">
         <div>
           <div className="label-code mb-1" style={{ color: "var(--ps-secondary)" }}>
             <span className="live-dot me-2"></span>
-            LIVE TELEMETRY SYNCED
+            Facility overview
           </div>
           <h1>Parking Health Overview</h1>
           <p className="mb-0">Welcome back, {user?.firstName}. Real-time health of your parking infrastructure.</p>

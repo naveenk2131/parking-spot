@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import {onlinePayment} from '../../services/checkout';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 
@@ -9,14 +10,10 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
 
-  useEffect(() => {
-    fetchReservation();
-  }, [id]);
-
-  const fetchReservation = async () => {
+  const fetchReservation = useCallback(async () => {
     try {
-      const res = await api.get('/bookings/my-bookings');
-      const found = res.data.data.reservations.find(r => r._id === id);
+      const res = await api.get('/bookings/'+id);
+      const found = res.data.data.reservation;
       if (found) {
         setReservation(found);
       } else {
@@ -28,26 +25,32 @@ export default function CheckoutPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id,navigate]);
+  useEffect(()=>{fetchReservation()},[fetchReservation]);
 
-  const handlePayment = async () => {
+  const [now,setNow]=useState(Date.now);
+  const [issue,setIssue]=useState('');
+  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return ()=>clearInterval(timer)},[]);
+  const left=Math.max(0,Math.ceil((Date.parse(reservation?.holdExpiresAt)-now)/1000));
+  const handlePayment = async online => {
+    setIssue('');
     setProcessing(true);
     try {
-      await api.post(`/bookings/${id}/pay`, {});
+      if(online)await onlinePayment(id);else await api.post(`/bookings/${id}/pay`, {});
       navigate(`/commuter/booking-success/${id}`);
     } catch (error) {
-      alert(error.response?.data?.message || 'Payment failed');
+      setIssue(error.response?.data?.message||error.message);fetchReservation();
       setProcessing(false);
     }
   };
 
   if (loading) return <div className="container mt-5 text-center">Loading checkout...</div>;
-  if (!reservation) return null;
+  if (!reservation) return <div className="alert alert-warning m-3">Reservation unavailable. <button onClick={()=>navigate("/commuter/bookings")} className="btn btn-outline-secondary btn-sm">My bookings</button></div>;
 
   return (
     <div className="container mt-5 mb-5 animate-fade-in" style={{maxWidth: '800px'}}>
-      <h2 className="fw-bold mb-4">Complete Your Booking</h2>
-      
+      <h2 className="fw-bold mb-4">Complete Your Booking</h2><div className="alert alert-info">{reservation.status==='pending'&&left>0?'Bay held for '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'This checkout is closed.'}</div>
+      {issue&&<p role="alert" className="alert alert-danger">{issue}</p>}
       <div className="row g-4">
         <div className="col-md-7">
           <div className="ps-card h-100">
@@ -91,11 +94,11 @@ export default function CheckoutPage() {
             </div>
             <div className="ps-card-body">
               <div className="d-flex justify-content-between mb-2">
-                <span className="text-muted">Parking Fee</span>
+                <span className="text-muted">Owner share</span>
                 <span>₹{reservation.ownerAmount?.toFixed(2)}</span>
               </div>
               <div className="d-flex justify-content-between mb-3 border-bottom pb-3">
-                <span className="text-muted">Platform Fee</span>
+                <span className="text-muted">Included platform commission</span>
                 <span>₹{reservation.commission?.toFixed(2)}</span>
               </div>
               <div className="d-flex justify-content-between mb-4 fs-4 fw-bold">
@@ -103,17 +106,12 @@ export default function CheckoutPage() {
                 <span>₹{reservation.totalAmount?.toFixed(2)}</span>
               </div>
 
-              <div className="alert alert-warning small">
-                <i className="bi bi-info-circle me-1"></i> DEMO PAYMENT MODE ACTIVE. No real charge will be made.
-              </div>
-
-              <button 
-                className="btn btn-primary w-100 btn-lg"
-                onClick={handlePayment}
-                disabled={processing}
-              >
-                {processing ? 'Processing...' : `Pay ₹${reservation.totalAmount?.toFixed(2)}`}
-              </button>
+              <p>Cancel before arrival. Online refunds require staff processing. Extra time is payable at the garage.</p>
+              {reservation.status==='pending'&&left>0&&<>
+              {!reservation.orderId&&<button disabled={processing} className="btn btn-primary w-100" onClick={()=>handlePayment(false)}>Confirm · pay at garage</button>}
+              {reservation.onlineAvailable&&reservation.totalAmount>=1&&<button disabled={processing} className="btn btn-outline-primary w-100 mt-2" onClick={()=>handlePayment(true)}>Pay ₹{reservation.totalAmount.toFixed(2)} online</button>}
+              {reservation.orderId&&<small>Online checkout started. Check payment status before retrying.</small>}</>}
+              <button className="btn btn-link w-100" onClick={()=>navigate('/commuter/bookings')}>My bookings</button>
             </div>
           </div>
         </div>

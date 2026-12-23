@@ -1,11 +1,12 @@
+import {supabase,subscribe} from '../services/supabase';
 import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
 import authService from '../services/auth.service';
 
 // Initial state
 const initialState = {
-  user: authService.getSavedUser(),
-  token: authService.getToken(),
-  isAuthenticated: authService.isAuthenticated(),
+  user: null,
+  token: null,
+  isAuthenticated: false,
   isLoading: true,
   error: null,
 };
@@ -67,10 +68,17 @@ const AuthContext = createContext(null);
 export const AuthProvider = ({ children }) => {
   const [state, dispatch] = useReducer(authReducer, initialState);
 
+  useEffect(()=>{if(state.isAuthenticated)return subscribe()},[state.isAuthenticated]);
+  useEffect(()=>{
+    const {data}=supabase.auth.onAuthStateChange(event=>{
+      if(event==='SIGNED_OUT')dispatch({type:AUTH_ACTIONS.LOGOUT});
+    });
+    return ()=>data.subscription.unsubscribe();
+  },[]);
   // Validate token on mount
   useEffect(() => {
     const validateToken = async () => {
-      if (!authService.isAuthenticated()) {
+      if (!(await supabase.auth.getSession()).data.session) {
         dispatch({ type: AUTH_ACTIONS.SET_LOADING, payload: false });
         return;
       }
@@ -78,7 +86,7 @@ export const AuthProvider = ({ children }) => {
         const result = await authService.getMe();
         dispatch({
           type: AUTH_ACTIONS.LOGIN_SUCCESS,
-          payload: { user: result.data.user, token: authService.getToken() },
+          payload: { user: result.data.user, token: null },
         });
       } catch (error) {
         authService.logout();
@@ -92,7 +100,7 @@ export const AuthProvider = ({ children }) => {
     dispatch({ type: AUTH_ACTIONS.CLEAR_ERROR });
     try {
       const result = await authService.login(email, password);
-      authService.saveAuth(result.data.token, result.data.user);
+
       dispatch({ type: AUTH_ACTIONS.LOGIN_SUCCESS, payload: result.data });
       return result.data;
     } catch (error) {
@@ -104,7 +112,8 @@ export const AuthProvider = ({ children }) => {
     dispatch({ type: AUTH_ACTIONS.CLEAR_ERROR });
     try {
       const result = await authService.register(data);
-      authService.saveAuth(result.data.token, result.data.user);
+      if(result.pending)return result;
+
       dispatch({ type: AUTH_ACTIONS.LOGIN_SUCCESS, payload: result.data });
       return result.data;
     } catch (error) {
@@ -119,9 +128,8 @@ export const AuthProvider = ({ children }) => {
 
   const updateUser = useCallback((userData) => {
     dispatch({ type: AUTH_ACTIONS.UPDATE_USER, payload: userData });
-    const updated = { ...state.user, ...userData };
-    localStorage.setItem('ps_user', JSON.stringify(updated));
-  }, [state.user]);
+
+  }, []);
 
   const clearError = useCallback(() => {
     dispatch({ type: AUTH_ACTIONS.CLEAR_ERROR });

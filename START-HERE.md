@@ -1,0 +1,11 @@
+# ParkingSpot • Park smarter. Walk back easy.
+
+1. Extract this entire archive into a fresh folder. Stop any old preview first.
+2. Install Node.js 24 if needed. Windows users can double-click OPEN-PARKINGSPOT.cmd. Otherwise run node preview.cjs. Open http://127.0.0.1:4173/ on the same computer. No package install is required for this prebuilt preview.
+3. Look for the stepped garage photograph, white header and three service cards. If you see “Know where you’ll park”, you are looking at an earlier build. The preview does not publish a public website.
+4. Select Find my car. Enter “B2, blue lift” as a landmark and choose a time. GPS is optional. Save, refresh, then download the calendar file. Import the file into your calendar for an alarm. Delete old events if you change the time. Walking directions open Google Maps and share the destination with that service.
+5. With a commuter account, Find Parking compares up to three currently available locations. Change the hours to see the estimated total. With no qualifying results this panel is hidden. Select a rate for the existing booking page. Use the pass for a separate location note with its return time based on the reservation.
+6. OPEN-PARKINGSPOT.cmd connects to hosted Supabase for accounts and bookings. For disposable test accounts without email confirmation use the separate START-DEMO.cmd launcher and follow DEMO.md. Both serve the same visual design. The demo launcher now serves WebP photography.
+
+## Privacy and limits
+Notes and pins stay in localStorage, readable by someone using that browser profile. Do not save sensitive data. Clear pins before leaving a shared device. Guest, account and individual booking markers are separate. They do not sync or transfer on sign-in. Old entries are discarded when their tool is reopened more than 24 hours past the return time. Clear site data to erase everything. Markers are independent from live pass status, changes and cancellations. Recreate the reminder after an extension or reassignment. A saved marker cannot reserve a bay or unlock a gate. GPS needs browser permission on HTTPS or loopback. Use a landmark in garages. Walking routes are outdoor hints, not indoor routing. Calendar support varies. For stays with under 10 minutes left, the alert time has passed.

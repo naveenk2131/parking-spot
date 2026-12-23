@@ -1,27 +1,14 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "services": {
-    "app": {
-      "root": "frontend",
-      "framework": "create-react-app"
-    },
-    "backend": {
-      "root": "backend",
-      "framework": "express"
-    }
-  },
-  "rewrites": [
-    {
-      "source": "/api/(.*)",
-      "destination": {
-        "service": "backend"
-      }
-    },
-    {
-      "source": "/(.*)",
-      "destination": {
-        "service": "app"
-      }
-    }
-  ]
+  "framework": "create-react-app",
+  "installCommand": "npm ci",
+  "buildCommand": "npm run release",
+  "outputDirectory": "build",
+  "build": {"env": {"GENERATE_SOURCEMAP": "false"}},
+  "rewrites": [{"source": "/(.*)", "destination": "/index.html"}],
+  "headers": [{"source": "/(.*)", "headers": [
+    {"key":"X-Content-Type-Options","value":"nosniff"},
+    {"key":"Referrer-Policy","value":"strict-origin-when-cross-origin"},
+    {"key":"Content-Security-Policy","value":"frame-ancestors 'none'; base-uri 'self'; object-src 'none'"},
+    {"key":"Permissions-Policy","value":"geolocation=(self), microphone=()"}
+  ]}]
 }

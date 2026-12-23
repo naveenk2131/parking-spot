@@ -1,3 +1,6 @@
+import {demo} from '../services/supabase';
+import {authMessage} from '../services/auth.service';
+import BayScene from '../components/BayScene';
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../state/AuthContext';
@@ -73,8 +76,12 @@ export default function RegisterPage() {
     }
 
     try {
-      await register(payload);
-      const dest = role === 'owner' ? '/owner' : '/';
+      const result=await register(payload);
+      if(result.pending){
+        navigate('/confirm-email',{state:{email:result.email,fresh:true},replace:true});
+        return;
+      }
+      const dest='/'+result.user.role;
       navigate(dest, { replace: true });
     } catch (err) {
       if (err.response?.data?.errors) {
@@ -82,7 +89,7 @@ export default function RegisterPage() {
         err.response.data.errors.forEach(e => { errs[e.field] = e.message; });
         setFieldErrors(errs);
       } else {
-        setError(getErrorMessage(err));
+        setError(authMessage(err)||getErrorMessage(err));
       }
     } finally {
       setIsLoading(false);
@@ -90,12 +97,12 @@ export default function RegisterPage() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', backgroundColor: 'var(--ps-background)' }}>
+    <div className="auth-shell" style={{ minHeight: '100vh', display: 'flex', backgroundColor: 'var(--ps-background)' }}>
       {/* Left side: Form */}
       <div className="d-flex flex-column justify-content-center px-4 col-12 col-lg-5 py-5 overflow-auto" style={{ backgroundColor: 'var(--ps-surface)', borderRight: '1px solid var(--ps-border)' }}>
         <div className="w-100 mx-auto animate-fade-in" style={{ maxWidth: '420px' }}>
           <Link to="/" className="text-decoration-none d-flex align-items-center gap-2 mb-4">
-            <i className="bi bi-car-front-fill text-accent fs-3"></i>
+            <i className="bi bi-p-square-fill text-accent fs-3"></i>
             <span className="fs-3 fw-bold text-primary">ParkingSpot</span>
           </Link>
           
@@ -108,7 +115,7 @@ export default function RegisterPage() {
             <div className="row g-2">
               {roleOptions.map(r => (
                 <div key={r.value} className="col-6">
-                  <div 
+                  <button type="button" aria-pressed={role===r.value}
                     onClick={() => setRole(r.value)}
                     className={`ps-card p-3 text-center h-100 ${role === r.value ? 'border-primary bg-light' : ''}`}
                     style={{ cursor: 'pointer', transition: 'all 0.2s', borderColor: role === r.value ? 'var(--ps-primary)' : 'var(--ps-border)', borderWidth: role === r.value ? '2px' : '1px' }}
@@ -116,19 +123,20 @@ export default function RegisterPage() {
                     <i className={`bi ${r.icon} fs-4 mb-2 ${role === r.value ? 'text-primary' : 'text-muted'}`}></i>
                     <div className="fw-bold text-main" style={{ fontSize: '0.9rem' }}>{r.name}</div>
                     <div className="text-muted mt-1" style={{ fontSize: '0.75rem' }}>{r.desc}</div>
-                  </div>
+                  </button>
                 </div>
               ))}
             </div>
           </div>
 
+          <p className="small text-muted">Use a separate email for each role. {demo?'Demo accounts open immediately. Use a test email and a unique password.':'Confirm your email before signing in.'}</p>
           {error && (
             <div className="alert alert-danger d-flex align-items-center gap-2 py-2" role="alert">
               <i className="bi bi-exclamation-triangle-fill"></i> {error}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} noValidate>
+          <form onSubmit={handleSubmit}>
             <div className="row g-2 mb-3">
               <div className="col-6">
                 <label className="form-label" htmlFor="reg-first-name">First Name</label>
@@ -199,7 +207,7 @@ export default function RegisterPage() {
               <label className="form-label" htmlFor="reg-password">Password</label>
               <div className="input-group">
                 <input
-                  id="reg-password"
+                  id="reg-password" minLength={8} autoComplete="new-password"
                   type={showPassword ? 'text' : 'password'}
                   name="password"
                   className={`form-control ${fieldErrors.password ? 'is-invalid' : ''}`}
@@ -254,21 +262,7 @@ export default function RegisterPage() {
       </div>
 
       {/* Right side: Visual (Desktop Only) */}
-      <div className="d-none d-lg-flex col-lg-7 flex-column justify-content-center align-items-center position-relative overflow-hidden p-5" style={{ backgroundColor: 'var(--ps-primary)' }}>
-        <div style={{
-          position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-          backgroundImage: 'radial-gradient(circle at 80% 20%, var(--ps-accent) 0%, transparent 40%), radial-gradient(circle at 20% 80%, var(--ps-primary-light) 0%, transparent 40%)',
-          opacity: 0.2, zIndex: 0
-        }}></div>
-        
-        <div className="z-1 text-center text-white" style={{ maxWidth: '480px' }}>
-          <i className="bi bi-geo-alt mb-4 d-block" style={{ fontSize: '4rem', color: 'var(--ps-accent)' }}></i>
-          <h2 className="mb-3 text-white">Find Your Space</h2>
-          <p className="opacity-75" style={{ fontSize: '1.125rem' }}>
-            Join our network to access thousands of guaranteed parking spaces, or list your own to start earning immediately.
-          </p>
-        </div>
-      </div>
+      <aside className="auth-art d-none d-lg-flex col-lg-7"><BayScene/><h2>One bay. One digital pass.</h2><p>Find your spot on the floor plan before you arrive.</p></aside>
     </div>
   );
 }
