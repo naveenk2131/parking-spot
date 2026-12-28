@@ -17,3 +17,6 @@ Completed isolated auth build and sign-in regression. Next verify Docker startup
 
 ## Current checkpoint
 Local regression fixes and 87-item register implemented. Remaining gates are listed in RELEASE_87.md.
+
+## Public demo
+Keep sample passes separate from real accounts. Validate camera false positives and collect consented hourly counts before testing the forecast accuracy. Complete external checks in ACCEPTANCE_87.md before launch.

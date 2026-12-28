@@ -1,3 +1,4 @@
+import Garage from "./pages/Garage";
 import EventPlan from "./pages/EventPlan";
 import ConfirmAccount from './pages/ConfirmAccount';
 import PasswordRecovery from './pages/PasswordRecovery';
@@ -88,6 +89,7 @@ function AppRoutes() {
     <Routes>
       {/* Public */}
       <Route path="/event" element={<EventPlan />} />
+      <Route path="/demo" element={<Garage />} />
       <Route path="/" element={<LandingPage />} />
       <Route path="/confirm-email" element={<AuthRoute><ConfirmAccount /></AuthRoute>} />
       <Route path="/forgot-password" element={<PasswordRecovery/>}/>

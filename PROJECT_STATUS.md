@@ -33,3 +33,6 @@ Hosted and local bundles compiled. A scoped colour rule in the public template a
 
 ## Verification build
 See RELEASE_87.md and ACCEPTANCE_87.md. Supabase version 3 remains unchanged. PostgreSQL acceptance and browser driver checks use isolated records. External acceptance gates remain open.
+
+## 28 December prototype
+Public /demo separates fictional inventory from Supabase. Four sites share browser state across tabs. Test reservations cover one illustrative hour and remain until checkout, cancellation or reset. Camera comparison needs human review. See DEMO_REVIEW.md and ACCEPTANCE_87.md for scope.

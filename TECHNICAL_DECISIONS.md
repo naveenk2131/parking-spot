@@ -20,3 +20,6 @@ Only the loopback demo uses automatic email confirmation. The launcher checks Au
 
 ## Availability and capacity
 Current physical occupancy and interval availability are separate measurements. Operator counts use current holds and confirmed windows. Service booking limits use peak concurrent sessions with departures ordered before arrivals at the same instant.
+
+## Demo boundary
+The sandbox uses origin-local state and Web Locks where available. It cannot issue a valid admission pass. The camera compares two downsampled frames locally. A weighted five-neighbour regression uses circular hour distance. Neither model changes production inventory.

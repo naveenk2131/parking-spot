@@ -22,6 +22,7 @@ export default function LandingPage(){
      <div className="d-flex flex-wrap gap-2">
       <Link className="btn btn-secondary" to={user&&user.role!=='commuter'?'/dashboard':'/commuter/find-parking'}>{user&&user.role!=='commuter'?'Dashboard':'Find parking'}</Link>
       <Link className="btn pin-link" to="/event">Plan event parking ↗</Link>
+      <Link className="btn btn-primary" to="/demo">Try live demo ↗</Link>
      </div>
     </div>
    </section>

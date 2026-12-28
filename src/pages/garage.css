@@ -1,0 +1,30 @@
+.garage{max-width:1180px;margin:auto;padding:26px 3% 70px;color:#163c32;font:16px/1.5 system-ui}
+.garage nav,.garage .growbox{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.garage nav{margin-bottom:22px;flex-wrap:wrap}
+.garage a{color:#075c40;font-weight:650}
+.garage h1{font-size:clamp(35px,5vw,62px);letter-spacing:-.05em;font-weight:730}
+.garage h2{font-size:24px;font-weight:680;margin:8px 0}
+.garage small{letter-spacing:.14em;font-weight:bold;color:#117956}
+.garage button{border:none;background:#e4f2ea;color:#113d32;border-radius:18px;padding:10px 15px;margin:4px;font-weight:600}
+.garage button:hover,.garage button[aria-pressed=true]{background:#074e39;color:white}
+.gcols,.ginputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:16px 0}
+.garage section{min-width:0;border:1px solid #d4e0db;padding:clamp(14px,2vw,24px);border-radius:24px;background:white}
+.garage .growbox{margin:6px 0;width:100%;text-align:left;font-size:15px}
+.growbox img{width:72px;height:48px;object-fit:cover;border-radius:10px}
+.growbox span{flex:1}
+.gpin{background:#fff;color:#124531;border-radius:14px;text-align:center;font:bold 15px/30px system-ui;box-shadow:0 2px 8px #07392355}
+.gpin.chosen{background:#074e39;color:white}
+.gstage{perspective:820px;display:grid;place-items:center;height:clamp(235px,25vw,305px);overflow:hidden;background:#eef4f0;border-radius:16px}
+.gdeck{display:grid;grid-template-columns:repeat(6,1fr);width:84%;background:#263f41;padding:8px 2%;border-radius:8px;box-shadow:0 8px #13262c,0 20px 28px #001e2244;gap:44px 3px;position:relative;transform-style:preserve-3d}
+.gdeck:before{content:"";position:absolute;left:3%;top:50%;width:94%;border-bottom:2px dashed white}
+.garage .gdeck button{padding:0;height:clamp(62px,7vw,86px);margin:0;border-radius:5px;background:#9ff4c5;color:#142f26;font-size:14px}
+.garage .gdeck .Reserved{background:#ffcf72}
+.garage .gdeck .Closed{background:#a2afaf}
+.garage .gdeck .Parked{background:#537088;color:white;transform:translateZ(6px);box-shadow:0 6px #2b3c49}
+.gdeck i{display:block}
+.garage .gdeck button[aria-pressed=true]{outline:3px solid #1492ff;transform:translateZ(10px)}
+.garage progress{width:48%;accent-color:#08744e}
+.garage input{display:block;width:100%;padding:7px;border-radius:10px;border:1px solid #92aaa0;accent-color:#097147}
+.garage video{max-width:100%;max-height:180px}
+.garage p{margin:12px 0}
+@media(max-width:800px){.gcols{grid-template-columns:100%}.garage nav{font-size:14px}.garage nav button{padding:8px}}
