@@ -1,7 +1,7 @@
 .ep{max-width:1080px;margin:auto;padding:24px 4% 80px;color:#12392e;overflow-wrap:anywhere}
 .ep nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
 .ep a{color:#07593e;font-weight:700}
-.ep header{border-radius:22px;background:linear-gradient(90deg,#082e27 10%,#082e2788),url(/studio/structure.webp) center/cover;color:white;padding:clamp(20px,4vw,48px)}
+.ep header{border-radius:22px;background:linear-gradient(90deg,#082e27 10%,#082e2788),var(--event-photo) center/cover;color:white;padding:clamp(20px,4vw,48px)}
 .ep header h1,.ep header p{color:white;max-width:530px;margin:12px 0}
 .ep small{letter-spacing:.13em;font-weight:700}
 .ep p{margin:18px 0}

@@ -28,7 +28,7 @@ export default function EventPlan(){
  link.download='ParkingSpot-event-plan.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
  }
  return <main className="ep"><nav><Link to="/">← ParkingSpot</Link><button onClick={()=>{set(sample);say('Example restored');}}>Reset example</button></nav>
- <header><small>SHARED PARKING / EVENT PLANNER</small><h1>Where will everyone park?</h1><p>Plan one arrival window. Assign cars to the shortest walk first and protect spaces for office staff.</p></header>
+ <header style={{"--event-photo":"url(/studio/structure.webp)"}}><small>SHARED PARKING / EVENT PLANNER</small><h1>Where will everyone park?</h1><p>Plan one arrival window. Assign cars to the shortest walk first and protect spaces for office staff.</p></header>
  <p>{v===sample?'Example inputs':'Custom scenario'} · Estimates only. Confirm permission and availability with each site before directing traffic. No bookings are made.</p>
  <div className="epgrid"><section><h2>Event inputs</h2><div className="epfields">{field(0,'Expected cars')}{field(5,'₹ per shared car')}</div>
  {names.map((name,i)=><fieldset key={name}><legend><label><input type="checkbox" checked={!!v[i+9]} onChange={e=>change(i+9,Number(e.target.checked))}/> {name}</label></legend>
