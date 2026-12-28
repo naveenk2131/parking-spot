@@ -1,3 +1,4 @@
+import EventPlan from "./pages/EventPlan";
 import ConfirmAccount from './pages/ConfirmAccount';
 import PasswordRecovery from './pages/PasswordRecovery';
 import React from 'react';
@@ -86,6 +87,7 @@ function AppRoutes() {
   return (
     <Routes>
       {/* Public */}
+      <Route path="/event" element={<EventPlan />} />
       <Route path="/" element={<LandingPage />} />
       <Route path="/confirm-email" element={<AuthRoute><ConfirmAccount /></AuthRoute>} />
       <Route path="/forgot-password" element={<PasswordRecovery/>}/>

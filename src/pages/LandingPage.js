@@ -21,7 +21,7 @@ export default function LandingPage(){
      <p>Choose an exact parking bay, compare rates and save a landmark for the walk back to your car.</p>
      <div className="d-flex flex-wrap gap-2">
       <Link className="btn btn-secondary" to={user&&user.role!=='commuter'?'/dashboard':'/commuter/find-parking'}>{user&&user.role!=='commuter'?'Dashboard':'Find parking'}</Link>
-      <a className="btn pin-link" href="#return">Find my car</a>
+      <Link className="btn pin-link" to="/event">Plan event parking ↗</Link>
      </div>
     </div>
    </section>

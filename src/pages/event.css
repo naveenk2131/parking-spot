@@ -1,0 +1,24 @@
+.ep{max-width:1080px;margin:auto;padding:24px 4% 80px;color:#12392e;overflow-wrap:anywhere}
+.ep nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.ep a{color:#07593e;font-weight:700}
+.ep header{border-radius:22px;background:linear-gradient(90deg,#082e27 10%,#082e2788),url(/studio/structure.webp) center/cover;color:white;padding:clamp(20px,4vw,48px)}
+.ep header h1,.ep header p{color:white;max-width:530px;margin:12px 0}
+.ep small{letter-spacing:.13em;font-weight:700}
+.ep p{margin:18px 0}
+.epgrid,.epfields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ep section{padding:clamp(16px,3vw,30px);border:1px solid #cedcd5;border-radius:20px;min-width:0}
+.ep section:last-child{background:#f3f8f5}
+.ep h2{font-size:26px;margin:8px 0 20px}
+.ep label{display:block;font-size:14px;font-weight:600}
+.ep legend{float:none;margin:12px 0}
+.ep fieldset{border-top:1px solid #cedcd5;margin-top:16px}
+.ep input[type=number]{display:block;width:100%;padding:9px;border:1px solid #95b2a6;border-radius:9px}
+.ep input[type=checkbox]{accent-color:#006340;width:18px;height:18px;vertical-align:middle}
+.ep button{background:#07593e;color:white;border:0;border-radius:24px;padding:10px 16px;margin:4px 0;font-size:14px}
+.ep .fit,.ep .short{padding:15px;border-radius:12px;background:#d7f4cf}
+.ep .short{background:#ffe3bf}
+.epbar{margin:26px 0;font-size:14px}
+.epbar strong{float:right}
+.epbar>div{clear:both;background:#d8e4dd;border-radius:10px;margin-top:9px;overflow:hidden}
+.epbar>div>div{background:#098258;height:14px}
+@media(max-width:760px){.epgrid{grid-template-columns:100%}}
